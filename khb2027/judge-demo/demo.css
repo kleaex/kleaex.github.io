@@ -1,0 +1,255 @@
+/* 練習用の追加分（本番 judge.css にはない部分） */
+
+:root {
+    --demo-accent: #3f51b5;
+    --demo-accent-soft: #e8eaf6;
+    --demo-warn-bg: #fff8e1;
+    --demo-warn-ink: #6d4c00;
+}
+
+/* 練習用であることを常に示す帯 */
+.demo-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    border: 1px solid #f3d27a;
+    border-radius: var(--radius-md);
+    background: var(--demo-warn-bg);
+    color: var(--demo-warn-ink);
+    font-size: .9rem;
+    line-height: 1.5;
+}
+
+.demo-banner p {
+    margin: 0;
+}
+
+.demo-help {
+    flex: none;
+    font: inherit;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--demo-accent);
+    background: #fff;
+    color: var(--demo-accent);
+    cursor: pointer;
+}
+
+.demo-help:hover {
+    background: var(--demo-accent-soft);
+}
+
+/* 披講前の句は控えめに */
+.haiku-text.is-waiting {
+    color: var(--muted);
+    font-weight: 400;
+}
+
+/* 運営の操作（練習用） */
+.demo-panel {
+    margin-top: 18px;
+    padding: 12px 16px;
+    border: 1px dashed #b0b8d9;
+    border-radius: var(--radius-md);
+    background: #fbfbfe;
+    font-size: .9rem;
+}
+
+.demo-panel summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--demo-accent);
+}
+
+.demo-panel-note {
+    margin: 10px 0 8px;
+    color: var(--muted);
+    line-height: 1.6;
+}
+
+.demo-auto {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.demo-next {
+    min-height: 1.4em;
+    margin: 8px 0;
+    font-weight: 600;
+}
+
+.demo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.demo-actions button {
+    font: inherit;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: #fff;
+    cursor: pointer;
+}
+
+.demo-actions button:disabled {
+    color: #aaa;
+    cursor: default;
+}
+
+.demo-actions .demo-restart {
+    margin-left: auto;
+    color: var(--ng);
+}
+
+/* 運営の操作を知らせる通知（送信ボタンに重ならないよう上部に出し、タップは下へ通す） */
+.demo-toast {
+    position: fixed;
+    left: 50%;
+    top: 12px;
+    pointer-events: none;
+    transform: translateX(-50%);
+    z-index: 40;
+    max-width: min(520px, calc(100vw - 24px));
+    padding: 10px 16px;
+    border-radius: var(--radius-md);
+    background: #263238;
+    color: #fff;
+    font-size: .9rem;
+    line-height: 1.5;
+    box-shadow: var(--shadow);
+}
+
+.demo-toast[hidden] {
+    display: none;
+}
+
+/* 使い方の説明 */
+.tour-blocker {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+}
+
+.tour-spot {
+    position: fixed;
+    z-index: 51;
+    border-radius: var(--radius-md);
+    box-shadow: 0 0 0 4px rgba(63, 81, 181, .9), 0 0 0 9999px rgba(17, 24, 39, .55);
+    pointer-events: none;
+    transition: top .2s, left .2s, width .2s, height .2s;
+}
+
+.tour-blocker[hidden],
+.tour-spot[hidden],
+.tour-card[hidden],
+.tour-hint[hidden],
+.tour-back[hidden] {
+    display: none;
+}
+
+.tour-card {
+    position: fixed;
+    z-index: 52;
+    width: min(380px, calc(100vw - 24px));
+    padding: 16px 18px 14px;
+    border-radius: var(--radius-lg);
+    background: #fff;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .25);
+    outline: none;
+}
+
+.tour-card.is-center {
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%);
+}
+
+/* 照らす場所がない段階（最初と最後）は全体を暗くする */
+.tour-blocker.is-dim {
+    background: rgba(17, 24, 39, .55);
+}
+
+.tour-count {
+    margin: 0 0 4px;
+    font-size: .8rem;
+    color: var(--muted);
+}
+
+.tour-title {
+    margin: 0 0 8px;
+    font-size: 1.1rem;
+}
+
+.tour-body {
+    margin: 0;
+    line-height: 1.7;
+}
+
+.tour-hint {
+    margin: 10px 0 0;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--demo-accent-soft);
+    color: var(--demo-accent);
+    font-size: .88rem;
+    font-weight: 600;
+}
+
+.tour-hint.is-done {
+    background: #e8f5e9;
+    color: var(--ok);
+}
+
+.tour-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.tour-spacer {
+    flex: 1;
+}
+
+.tour-actions button {
+    font: inherit;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.tour-skip {
+    border: none;
+    background: none;
+    color: var(--muted);
+    text-decoration: underline;
+    padding-left: 0 !important;
+}
+
+.tour-back {
+    border: 1px solid var(--border);
+    background: #fff;
+}
+
+.tour-next {
+    border: none;
+    background: var(--demo-accent);
+    color: #fff;
+}
+
+@media (max-width: 480px) {
+    .demo-banner {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}

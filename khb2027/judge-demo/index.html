@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>関西俳句バトル2027　評価入力システム（練習用）</title>
+  <link rel="stylesheet" href="judge.css">
+  <link rel="stylesheet" href="demo.css">
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="demo-banner" role="note">
+      <p><strong>練習用の画面です。</strong>入力した点数は、どこにも送信・保存されません。</p>
+      <button type="button" class="demo-help" id="helpBtn" aria-haspopup="dialog">？ 使い方</button>
+    </div>
+
+    <!-- ここから下は本番 judge.html と同じ構造 -->
+    <header>
+      <h1>関西俳句バトル2027　評価入力システム</h1>
+      <p class="judge">審査員名：読み込み中…</p>
+      <h2><span id="match-label">対戦情報を取得中…</span></h2>
+      <div id="match-status" class="status-message"></div>
+    </header>
+
+    <section class="card">
+      <div class="score-grid" id="teams">
+        <!-- 1行目：サイド見出し／対戦情報／サイド見出し -->
+        <div class="cell side side-red" data-row="head" aria-hidden="true">紅</div>
+        <div class="cell mid head" data-row="head"><span id="grid-match-title">試合名</span></div>
+        <div class="cell side side-white" data-row="head" aria-hidden="true">白</div>
+
+        <!-- 2行目：チーム名 -->
+        <div class="cell team-name" data-row="team">
+          <div class="name" id="team-red-name">紅チーム</div>
+        </div>
+        <div class="cell mid label text-ink" data-row="team" id="bout-title">対戦名</div>
+        <div class="cell team-name" data-row="team">
+          <div class="name" id="team-white-name">白チーム</div>
+        </div>
+
+        <!-- 俳句行（KHB-Kuawase 連携中の大会のみ表示。披講済みの句だけが届く） -->
+        <div class="cell team-field haiku-cell" data-row="haiku" hidden>
+          <div class="haiku-text" id="haiku-red-text">披講待ち</div>
+        </div>
+        <div class="cell mid label haiku-cell" data-row="haiku" hidden>俳句</div>
+        <div class="cell team-field haiku-cell" data-row="haiku" hidden>
+          <div class="haiku-text" id="haiku-white-text">披講待ち</div>
+        </div>
+
+        <!-- 作品点 -->
+        <div class="cell team-field" data-row="works">
+          <select aria-label="紅 作品点" class="ipt works" data-side="red">
+            <option value="" disabled selected>選択</option>
+            <option value="10">10</option>
+            <option value="9">9</option>
+            <option value="8">8</option>
+            <option value="7">7</option>
+            <option value="6">6</option>
+            <option value="5">5</option>
+            <option value="4">4</option>
+            <option value="3">3</option>
+            <option value="2">2</option>
+            <option value="1">1</option>
+          </select>
+        </div>
+        <div class="cell mid label" data-row="works">作品点</div>
+        <div class="cell team-field" data-row="works">
+          <select aria-label="白 作品点" class="ipt works" data-side="white">
+            <option value="" disabled selected>選択</option>
+            <option value="10">10</option>
+            <option value="9">9</option>
+            <option value="8">8</option>
+            <option value="7">7</option>
+            <option value="6">6</option>
+            <option value="5">5</option>
+            <option value="4">4</option>
+            <option value="3">3</option>
+            <option value="2">2</option>
+            <option value="1">1</option>
+          </select>
+        </div>
+
+        <!-- 鑑賞点 -->
+        <div class="cell team-field" data-row="app">
+          <select aria-label="紅 鑑賞点" class="ipt app" data-side="red">
+            <option value="" disabled selected>選択</option>
+            <option value="2">2</option>
+            <option value="1">1</option>
+            <option value="0">0</option>
+          </select>
+        </div>
+        <div class="cell mid label" data-row="app">鑑賞点</div>
+        <div class="cell team-field" data-row="app">
+          <select aria-label="白 鑑賞点" class="ipt app" data-side="white">
+            <option value="" disabled selected>選択</option>
+            <option value="2">2</option>
+            <option value="1">1</option>
+            <option value="0">0</option>
+          </select>
+        </div>
+
+        <!-- 合計点 -->
+        <div class="cell team-field" data-row="total">
+          <div class="bigval total" aria-live="polite" data-side="red">0</div>
+        </div>
+        <div class="cell mid label" data-row="total">合計点</div>
+        <div class="cell team-field" data-row="total">
+          <div class="bigval total" aria-live="polite" data-side="white">0</div>
+        </div>
+
+        <!-- 旗 -->
+        <div class="cell team-field" data-row="flag">
+          <div class="flag red" aria-live="polite" data-flag="red" data-side="red"></div>
+        </div>
+        <div class="cell mid label" data-row="flag">旗</div>
+        <div class="cell team-field" data-row="flag">
+          <div class="flag white" aria-live="polite" data-flag="white" data-side="white"></div>
+        </div>
+      </div>
+
+      <div class="submit-area">
+        <button class="primary" id="submitBtn">送信</button>
+        <div class="result" id="result" aria-live="polite"></div>
+        <div class="notes">※ 本番では、この画面から送信された結果はシステムに保存されます（練習用のため、ここでは保存されません）。</div>
+      </div>
+    </section>
+
+    <div id="match-header" class="technical-info"></div>
+    <!-- ここまで本番 judge.html と同じ構造 -->
+
+    <details class="demo-panel" id="demoPanel">
+      <summary>運営の操作（練習用）</summary>
+      <p class="demo-panel-note">本番では、対戦の切り替えや披講の反映は運営が行います。審査員の操作は不要です。ここでは、その動きを再現しています。</p>
+      <label class="demo-auto">
+        <input type="checkbox" id="autoToggle" checked>
+        自動で進める
+      </label>
+      <p class="demo-next" id="demoNext" aria-live="polite"></p>
+      <div class="demo-actions">
+        <button type="button" data-action="reveal-red">紅の句を披講</button>
+        <button type="button" data-action="reveal-white">白の句を披講</button>
+        <button type="button" data-action="confirm">採点を確定（E5）</button>
+        <button type="button" data-action="advance">次の対戦へ（E6）</button>
+        <button type="button" data-action="restart" class="demo-restart">最初からやり直す</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="demo-toast" id="demoToast" role="status" aria-live="polite" hidden></div>
+  <div id="tourRoot"></div>
+
+  <script src="scoring.js"></script>
+  <script src="mockServer.js"></script>
+  <script src="demo.js"></script>
+  <script src="judge-demo.js"></script>
+  <script src="tutorial.js"></script>
+</body>
+
+</html>
