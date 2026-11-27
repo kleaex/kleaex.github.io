@@ -1,102 +1,148 @@
-// 練習用の運営役。サーバー役を作り、本番で運営が行う操作
-// （披講の反映・E5 確定・E6 次の対戦へ）を自動または手動で再現する。
+// 練習用の司会席役。サーバー役を作り、本番で司会席が行う操作
+// （披講の反映・E5 確定・E6 次の対戦へ）を自動で再現する。
+// 進行に合わせて、司会の台詞を通知で順に表示する。
 (function () {
   'use strict';
+
+  const SIDE_NAME = { red: '紅', white: '白' };
 
   const TUTORIAL_REQUEST_KEY = 'khbJudgeDemo.tutorialRequested';
   const server = window.KHBMockServer.createServer({ storage: window.sessionStorage });
 
   // 自動進行の待ち時間（ミリ秒）
+  const TOAST_MS = 4200;
+  const TOAST_GAP = 250;
   const DELAY = {
-    reveal: 3000,   // 対戦開始から紅の披講、紅から白の披講まで
-    confirm: 10000, // 送信から確定まで（この間は修正できる）
+    reveal: 3500,   // 読み上げの案内が出てから句が表示されるまで
+    debate: 5000,   // 2句がそろってから「そこまで！」まで（本番では鑑賞・質疑応答）
+    ask: 3000,      // 送信・修正の送信の完了から「先生方よろしいでしょうか」まで（修正中は数えない）
+    judge: TOAST_MS + TOAST_GAP, // 「よろしいでしょうか」を出し終えてから確定（「判定！」と同時）
     advance: 6000,  // 確定から次の対戦まで（本番では得点の読み上げ中）
   };
 
+  // 司会の台詞
+  const LINES = {
+    start: (bout) => `（司会）${bout}に参ります。`,
+    next: (bout) => `（司会）ありがとうございました。${bout}に参ります。紅白攻守の順番が入れ替わります。`,
+    read: (first, side) => `（司会）${first ? 'まず' : '続いて'}、${SIDE_NAME[side]}チーム代表の方、ご起立のうえ、二度俳句を読み上げてください。`,
+    debate: '（試合中）鑑賞・質疑応答が行われています。',
+    call: '（司会）そこまで！　先生方の評価シートを回収します。作品点、鑑賞点をご入力ください。',
+    ask: '（司会）先生方よろしいでしょうか。',
+    judge: '（司会）……それでは参ります。判定！',
+  };
+
   const $ = (sel) => document.querySelector(sel);
-  const panel = $('#demoPanel');
-  const autoToggle = $('#autoToggle');
-  const nextEl = $('#demoNext');
   const toastEl = $('#demoToast');
+  const endEl = $('#demoEnd');
 
   const pauses = new Set();
+  let editing = false; // 審査員画面で「修正する」を押して、まだ送り直していない
+  const announced = new Set(); // 対戦ごとに一度だけ出す台詞の記録
   let timer = null;
-  let ticker = null;
+
+  // 通知は順番待ちで 1 つずつ表示する。戻り値は表示が始まる時刻。
+  const toastQueue = [];
+  let toastBusyUntil = 0;
   let toastTimer = null;
 
   function toast(message) {
-    if (pauses.has('tutorial')) return; // 説明の吹き出しと重ねない
-    toastEl.textContent = message;
-    toastEl.hidden = false;
+    if (pauses.has('tutorial')) return Date.now(); // 説明の吹き出しと重ねない
+    const startAt = Math.max(Date.now(), toastBusyUntil);
+    toastBusyUntil = startAt + TOAST_MS + TOAST_GAP;
+    toastQueue.push({ message, startAt });
+    pumpToasts();
+    return startAt;
+  }
+
+  function pumpToasts() {
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 4500);
+    const now = Date.now();
+    while (toastQueue.length && toastQueue[0].startAt + TOAST_MS <= now) toastQueue.shift();
+    const head = toastQueue[0];
+    if (!head) {
+      toastEl.hidden = true;
+      return;
+    }
+    if (head.startAt <= now) {
+      if (toastEl.textContent !== head.message || toastEl.hidden) {
+        toastEl.textContent = head.message;
+        toastEl.hidden = false;
+      }
+      toastTimer = setTimeout(pumpToasts, head.startAt + TOAST_MS - now);
+    } else {
+      toastEl.hidden = true;
+      toastTimer = setTimeout(pumpToasts, head.startAt - now);
+    }
   }
 
-  function setNext(text) {
-    nextEl.textContent = text;
+  function clearToasts() {
+    toastQueue.length = 0;
+    toastBusyUntil = 0;
+    pumpToasts();
   }
 
-  function clearTimers() {
+  // 一度だけ出す台詞。同じ対戦で再び予約し直しても繰り返さない。
+  function once(key, message) {
+    const k = `${server.getState().epoch}:${key}`;
+    if (announced.has(k)) return null;
+    announced.add(k);
+    return toast(message);
+  }
+
+  function plan(ms, action) {
     clearTimeout(timer);
-    clearInterval(ticker);
-    timer = null;
-    ticker = null;
+    timer = setTimeout(() => { timer = null; action(); }, ms);
   }
 
-  // 待ち時間つきで次の操作を予約し、残り秒数を表示する。
-  function plan(ms, label, action) {
-    const until = Date.now() + ms;
-    const render = () => {
-      const sec = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-      setNext(`次の動き：${sec}秒後に「${label}」`);
-    };
-    render();
-    ticker = setInterval(render, 250);
-    timer = setTimeout(() => { clearTimers(); action(); }, ms);
+  // 台詞の表示が始まってから ms 後までの待ち時間
+  const afterLine = (startAt, ms) => Math.max(0, (startAt || Date.now()) - Date.now()) + ms;
+
+  function boutName() {
+    return server.info().bout.label;
+  }
+
+  function showEnd() {
+    endEl.hidden = false;
+    endEl.querySelector('button').focus();
   }
 
   function schedule() {
-    clearTimers();
-    updateButtons();
+    clearTimeout(timer);
+    timer = null;
     const phase = server.phase();
     const st = server.getState();
 
     if (phase === 'complete') {
-      setNext('練習試合は終わりました。「最初からやり直す」で、もう一度練習できます。');
+      // 「判定！」を出し終えてから、終わりの案内を出す
+      if (pauses.size === 0) plan(Math.max(0, toastBusyUntil - Date.now()), showEnd);
       return;
     }
-    if (pauses.size > 0) {
-      setNext('使い方の説明中は、自動進行を止めています。');
-      return;
-    }
-    if (!autoToggle.checked) {
-      setNext('自動進行は止まっています。下のボタンで運営の操作を進めてください。');
-      return;
-    }
-    if (phase === 'revealing') {
-      const side = st.reveal.red ? 'white' : 'red';
-      plan(DELAY.reveal, side === 'red' ? '紅の句を披講' : '白の句を披講', () => server.reveal(side));
-    } else if (phase === 'scoring') {
-      setNext('審査員の送信を待っています。');
-    } else if (phase === 'submitted') {
-      plan(DELAY.confirm, '採点を確定', () => server.confirm());
-    } else if (phase === 'confirmed') {
-      plan(DELAY.advance, '次の対戦へ', () => server.advance());
-    }
-  }
+    if (pauses.size > 0) return;
 
-  function updateButtons() {
-    const st = server.getState();
-    const enable = {
-      'reveal-red': !st.matchComplete && !st.reveal.red,
-      'reveal-white': !st.matchComplete && !st.reveal.white,
-      confirm: st.accepting && st.e3,
-      advance: !st.accepting && !st.matchComplete,
-      restart: true,
-    };
-    panel.querySelectorAll('[data-action]').forEach((btn) => {
-      btn.disabled = !enable[btn.dataset.action];
-    });
+    if (phase === 'revealing') {
+      if (st.epoch === 1 && !st.reveal.red && !st.reveal.white) once('start', LINES.start(boutName()));
+      const side = server.nextRevealSide();
+      const first = !st.reveal.red && !st.reveal.white;
+      const shownAt = once(`read-${side}`, LINES.read(first, side));
+      plan(afterLine(shownAt, DELAY.reveal), () => server.revealNext());
+    } else if (phase === 'scoring') {
+      if (announced.has(`${st.epoch}:call`)) return; // 先生方の送信を待つ
+      const shownAt = once('debate', LINES.debate);
+      plan(afterLine(shownAt, DELAY.debate), () => {
+        once('call', LINES.call);
+        schedule();
+      });
+    } else if (phase === 'submitted') {
+      // 修正中（「修正する」を押して、まだ送り直していない間）は確認を待つ。
+      // 送信・修正の送信が終わった時点から数え直す。
+      if (editing) return;
+      plan(DELAY.ask, () => {
+        const shownAt = toast(LINES.ask);
+        plan(afterLine(shownAt, DELAY.judge), () => server.confirm());
+      });
+    } else if (phase === 'confirmed') {
+      plan(DELAY.advance, () => server.advance());
+    }
   }
 
   function hasProgress() {
@@ -111,38 +157,34 @@
     location.reload();
   }
 
-  const MESSAGES = {
-    REVEAL_RED: '（練習）紅の句が披講されました。',
-    REVEAL_WHITE: '（練習）白の句が披講されました。',
-    E5: '（練習）運営が採点を確定しました。受付停止中になります。',
-    E6: '（練習）運営が次の対戦へ進めました。入力欄は空に戻ります。',
-  };
-
   server.subscribe((event, st) => {
-    if (event === 'E5' && st.matchComplete) toast('（練習）すべての対戦が確定し、試合終了（講評中）になりました。');
-    else if (MESSAGES[event]) toast(MESSAGES[event]);
+    if (event === 'E5') toast(LINES.judge);
+    else if (event === 'E6') {
+      announced.add(`${st.epoch}:start`);
+      toast(LINES.next(boutName()));
+    }
     schedule();
   });
 
-  panel.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-action]');
-    if (!btn) return;
-    const action = btn.dataset.action;
-    if (action === 'reveal-red') server.reveal('red');
-    else if (action === 'reveal-white') server.reveal('white');
-    else if (action === 'confirm') server.confirm();
-    else if (action === 'advance') server.advance();
-    else if (action === 'restart') {
-      if (window.confirm('練習試合を最初からやり直します。よろしいですか？')) restart(false);
-    }
-  });
-
-  autoToggle.addEventListener('change', schedule);
+  endEl.querySelector('[data-action="restart"]').addEventListener('click', () => restart(false));
 
   window.KHBDemo = {
     server,
-    pause(reason) { pauses.add(reason); schedule(); },
+    pause(reason) {
+      pauses.add(reason);
+      if (reason === 'tutorial') {
+        // 説明の前に予約した台詞は出ていないので、記録ごと消して説明後に出し直す
+        clearToasts();
+        announced.clear();
+      }
+      schedule();
+    },
     resume(reason) { pauses.delete(reason); schedule(); },
+    setEditing(value) {
+      if (editing === !!value) return;
+      editing = !!value;
+      schedule();
+    },
     hasProgress,
     restart,
     takeTutorialRequest() {

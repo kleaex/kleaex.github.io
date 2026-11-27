@@ -96,6 +96,7 @@
     document.body.classList.remove('inputs-locked');
     initialSent = false;
     inEdit = true;
+    window.KHBDemo.setEditing(false); // 新しい対戦の未送信状態は「修正中」ではない
     editCount = 0;
     hasLoadedSubmission = false;
     currentMatchComplete = false;
@@ -228,6 +229,7 @@
 
     if (!inEdit) {
       inEdit = true;
+      window.KHBDemo.setEditing(true); // 修正中は司会席役の確認を待たせる
       setInputsEditable(true);
       submitBtn.textContent = '修正を送信する';
       setResult('点数を修正して「修正を送信する」を押してください。', null);
@@ -241,6 +243,7 @@
     isSubmitting = false;
     if (!ok) return;
     inEdit = false;
+    window.KHBDemo.setEditing(false);
     editCount++;
     setInputsEditable(false);
     submitBtn.textContent = '修正する';

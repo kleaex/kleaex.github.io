@@ -58,6 +58,23 @@ test('3対戦を E1 → E5 → E6 で進み、最後の確定で試合終了', (
   assert.equal(events.filter((e) => e === 'E6').length, 2);
 });
 
+test('披講の順は対戦ごとに入れ替わる（先鋒は紅から）', () => {
+  const s = createServer();
+  const order = [];
+  s.subscribe((e) => { if (e.startsWith('REVEAL_')) order.push(e.slice(7)); });
+  for (let epoch = 1; epoch <= 3; epoch++) {
+    assert.equal(s.revealedHaiku().reveal.red, null, '対戦の最初は披講待ち');
+    s.revealNext();
+    s.revealNext();
+    assert.equal(s.revealNext(), false, '2句とも済んだら何もしない');
+    s.submit(score);
+    s.confirm();
+    s.advance();
+  }
+  assert.deepEqual(order, ['RED', 'WHITE', 'WHITE', 'RED', 'RED', 'WHITE']);
+  assert.equal(s.nextRevealSide(), null, '試合終了後は披講しない');
+});
+
 test('修正送信で revision が増え、確定後の送信は受け付けない', () => {
   const s = createServer();
   s.submit(score);

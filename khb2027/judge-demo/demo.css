@@ -49,68 +49,7 @@
     font-weight: 400;
 }
 
-/* 運営の操作（練習用） */
-.demo-panel {
-    margin-top: 18px;
-    padding: 12px 16px;
-    border: 1px dashed #b0b8d9;
-    border-radius: var(--radius-md);
-    background: #fbfbfe;
-    font-size: .9rem;
-}
-
-.demo-panel summary {
-    cursor: pointer;
-    font-weight: 700;
-    color: var(--demo-accent);
-}
-
-.demo-panel-note {
-    margin: 10px 0 8px;
-    color: var(--muted);
-    line-height: 1.6;
-}
-
-.demo-auto {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.demo-next {
-    min-height: 1.4em;
-    margin: 8px 0;
-    font-weight: 600;
-}
-
-.demo-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.demo-actions button {
-    font: inherit;
-    padding: 6px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background: #fff;
-    cursor: pointer;
-}
-
-.demo-actions button:disabled {
-    color: #aaa;
-    cursor: default;
-}
-
-.demo-actions .demo-restart {
-    margin-left: auto;
-    color: var(--ng);
-}
-
-/* 運営の操作を知らせる通知（送信ボタンに重ならないよう上部に出し、タップは下へ通す） */
+/* 司会の台詞などを知らせる通知（送信ボタンに重ならないよう上部に出し、タップは下へ通す） */
 .demo-toast {
     position: fixed;
     left: 50%;
@@ -118,6 +57,7 @@
     pointer-events: none;
     transform: translateX(-50%);
     z-index: 40;
+    width: max-content;
     max-width: min(520px, calc(100vw - 24px));
     padding: 10px 16px;
     border-radius: var(--radius-md);
@@ -205,8 +145,41 @@
 }
 
 .tour-hint.is-done {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     background: #e8f5e9;
     color: var(--ok);
+}
+
+.tour-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.6em;
+    height: 1.6em;
+    border-radius: 50%;
+    background: var(--ok);
+    color: #fff;
+    font-size: 1rem;
+    line-height: 1;
+    animation: tour-pop .25s ease-out;
+}
+
+@keyframes tour-pop {
+    from {
+        transform: scale(.4);
+        opacity: 0;
+    }
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
 }
 
 .tour-actions {
@@ -252,4 +225,64 @@
         flex-direction: column;
         align-items: stretch;
     }
+}
+
+/* 練習試合の終わりの案内 */
+.demo-end {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(17, 24, 39, .55);
+}
+
+.demo-end[hidden] {
+    display: none;
+}
+
+.demo-end-card {
+    width: min(380px, 100%);
+    padding: 28px 24px 22px;
+    border-radius: var(--radius-lg);
+    background: #fff;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .25);
+    text-align: center;
+}
+
+.demo-end-title {
+    margin: 0 0 20px;
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.7;
+}
+
+.demo-end-card .primary {
+    width: 100%;
+}
+
+/* 句の作者（ページ最下部） */
+.demo-credits {
+    margin-top: 28px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+    font-size: .72rem;
+    color: var(--muted);
+    line-height: 1.7;
+}
+
+.demo-credits[hidden] {
+    display: none;
+}
+
+.demo-credits p {
+    margin: 0 0 2px;
+}
+
+.demo-credits ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }

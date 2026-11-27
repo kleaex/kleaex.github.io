@@ -131,25 +131,20 @@
     <div id="match-header" class="technical-info"></div>
     <!-- ここまで本番 judge.html と同じ構造 -->
 
-    <details class="demo-panel" id="demoPanel">
-      <summary>運営の操作（練習用）</summary>
-      <p class="demo-panel-note">本番では、対戦の切り替えや披講の反映は運営が行います。審査員の操作は不要です。ここでは、その動きを再現しています。</p>
-      <label class="demo-auto">
-        <input type="checkbox" id="autoToggle" checked>
-        自動で進める
-      </label>
-      <p class="demo-next" id="demoNext" aria-live="polite"></p>
-      <div class="demo-actions">
-        <button type="button" data-action="reveal-red">紅の句を披講</button>
-        <button type="button" data-action="reveal-white">白の句を披講</button>
-        <button type="button" data-action="confirm">採点を確定（E5）</button>
-        <button type="button" data-action="advance">次の対戦へ（E6）</button>
-        <button type="button" data-action="restart" class="demo-restart">最初からやり直す</button>
-      </div>
-    </details>
+    <footer class="demo-credits" id="demoCredits" hidden>
+      <p>作者</p>
+      <ul id="demoCreditsList"></ul>
+    </footer>
   </div>
 
   <div class="demo-toast" id="demoToast" role="status" aria-live="polite" hidden></div>
+
+  <div class="demo-end" id="demoEnd" hidden>
+    <div class="demo-end-card" role="dialog" aria-modal="true" aria-labelledby="demoEndTitle">
+      <p class="demo-end-title" id="demoEndTitle">これでデモは終わりです。<br>お疲れさまでした。</p>
+      <button type="button" class="primary" data-action="restart">最初からやり直す</button>
+    </div>
+  </div>
   <div id="tourRoot"></div>
 
   <script src="scoring.js"></script>
@@ -157,6 +152,7 @@
   <script src="demo.js"></script>
   <script src="judge-demo.js"></script>
   <script src="tutorial.js"></script>
+  <script src="credits.js"></script>
 </body>
 
 </html>

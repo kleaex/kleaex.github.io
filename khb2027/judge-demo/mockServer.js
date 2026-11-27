@@ -15,7 +15,7 @@
   const MATCH = Object.freeze({
     id: 'demo-match-1',
     code: 'DEMO-1',
-    name: '練習試合（予選リーグ形式）',
+    name: '練習試合',
     red_team_name: '練習高校Ａ',
     white_team_name: '練習高校Ｂ',
     num_bouts: 3,
@@ -23,13 +23,23 @@
   });
 
   const VENUE = Object.freeze({ code: 'demo', name: '練習会場' });
-  const JUDGE_NAME = '練習用審査員';
+  const JUDGE_NAME = '審査 太郎';
 
-  // 練習用の句（兼題「冬の月」）。実在の大会の句ではない。
+  // 練習試合で使う句（兼題「初暦」）。
   const HAIKU = Object.freeze({
-    1: { red: '冬の月ひとりぶんだけ湯を沸かす', white: '自転車の鍵の冷たさ冬の月' },
-    2: { red: '塾帰りポケットの手に冬の月', white: '冬の月港の綱のよく軋む' },
-    3: { red: '冬の月言い出せぬことまだひとつ', white: '鉄橋を渡る終電冬の月' },
+    1: { red: '初暦真紅をもつて始まりぬ', white: '初暦大きく場所をとつてをり' },
+    2: { red: '一年の未来ぶあつし初暦', white: '人の手にはや古りそめぬ初暦' },
+    3: { red: '初暦数字おのおの端然と', white: 'とぢ絲のいろわかくさやはつ暦' },
+  });
+
+  // 句の作者。ページ最下部に小さく表示する（空欄の句は表示しない）。
+  const HAIKU_AUTHORS = Object.freeze({
+    '初暦真紅をもつて始まりぬ': '藤田湘子',
+    '初暦大きく場所をとつてをり': '星野椿',
+    '一年の未来ぶあつし初暦': '小川軽舟',
+    '人の手にはや古りそめぬ初暦': '正岡子規',
+    '初暦数字おのおの端然と': '小川軽舟',
+    'とぢ絲のいろわかくさやはつ暦': '久保田万太郎',
   });
 
   // 本番 supabase/functions/_shared/bout.ts の getBoutLabel と同じ。
@@ -39,6 +49,11 @@
       : numBouts === 3 ? ['先鋒', '中堅', '大将'] : [];
     const base = labels[epoch - 1];
     return base ? `${base}戦` : `第${epoch}対戦`;
+  }
+
+  // 披講の順は対戦ごとに入れ替わる（先鋒は紅から、中堅は白から、大将は紅から）。
+  function revealOrder(epoch) {
+    return epoch % 2 === 1 ? ['red', 'white'] : ['white', 'red'];
   }
 
   function initialState() {
@@ -138,6 +153,17 @@
       return true;
     }
 
+    // この対戦でまだ披講されていない側のうち、披講順で先の側。全部済みなら null。
+    function nextRevealSide() {
+      if (state.matchComplete) return null;
+      return revealOrder(state.epoch).find((side) => !state.reveal[side]) || null;
+    }
+
+    function revealNext() {
+      const side = nextRevealSide();
+      return side ? reveal(side) : false;
+    }
+
     // E5: 採点を確定して受付を止める。最後の対戦なら試合終了。
     function confirm() {
       if (!state.accepting || !state.e3) return false;
@@ -170,10 +196,13 @@
       return () => listeners.delete(fn);
     }
 
-    return { info, revealedHaiku, submit, reveal, confirm, advance, reset, subscribe, phase, getState };
+    return {
+      info, revealedHaiku, submit, reveal, nextRevealSide, revealNext,
+      confirm, advance, reset, subscribe, phase, getState,
+    };
   }
 
-  const api = { createServer, boutLabel, MATCH, HAIKU, STORAGE_KEY };
+  const api = { createServer, boutLabel, revealOrder, MATCH, HAIKU, HAIKU_AUTHORS, STORAGE_KEY };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.KHBMockServer = api;
 })(typeof window !== 'undefined' ? window : globalThis);
