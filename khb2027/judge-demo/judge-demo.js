@@ -65,6 +65,7 @@
   let currentEpoch = null;
   let hasLoadedSubmission = false;
   let currentMatchComplete = false;
+  let currentClosed = false; // 受付停止中または試合終了
 
   function setInputsEditable(editable) {
     $$('.ipt').forEach((i) => { i.disabled = !editable; });
@@ -86,7 +87,7 @@
   }
 
   function endLoading() {
-    submitBtn.disabled = false;
+    submitBtn.disabled = currentClosed;
     submitBtn.removeAttribute('aria-busy');
     submitBtn.textContent = prevBtnLabel || '送信';
   }
@@ -183,7 +184,20 @@
       applySubmissionFromServer(data.submission);
       hasLoadedSubmission = true;
     }
-    if (!isSubmitting) submitBtn.disabled = !!currentMatchComplete;
+    // 確定後（受付停止中・試合終了）は修正できないようにする。
+    // 本番 judge.js は試合終了時だけボタンを止めており、受付停止中は「修正する」を押せるが
+    // 送り直すとサーバーが not accepting で拒否する。練習ページでは押せないようにしている。
+    currentClosed = !!currentMatchComplete || data.accepting === false;
+    if (currentClosed && initialSent && inEdit) {
+      // 修正の途中で確定された場合は、送信済みの内容に戻して閉じる
+      inEdit = false;
+      window.KHBDemo.setEditing(false);
+      hasLoadedSubmission = false;
+      applySubmissionFromServer(data.submission);
+      hasLoadedSubmission = true;
+    }
+    if (currentClosed) setInputsEditable(false);
+    if (!isSubmitting) submitBtn.disabled = currentClosed;
   }
 
   async function sendToServer() {
@@ -209,7 +223,7 @@
   }
 
   submitBtn.addEventListener('click', async () => {
-    if (isSubmitting || currentMatchComplete) return;
+    if (isSubmitting || currentClosed) return;
 
     if (!initialSent) {
       isSubmitting = true;
