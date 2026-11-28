@@ -220,6 +220,11 @@
     color: #fff;
 }
 
+.tour-next:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
 @media (max-width: 480px) {
     .demo-banner {
         flex-direction: column;

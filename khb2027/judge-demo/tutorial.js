@@ -220,6 +220,7 @@
     renderHint(step, false);
     backBtn.hidden = index === 0;
     nextBtn.textContent = step.next || '次へ';
+    nextBtn.disabled = !!step.done; // 披講や操作が済むまでは「次へ」を押せない（checkDone で有効化）
     blocker.hidden = !!step.interactive; // 操作してもらう段階だけ画面に触れられる
 
     const els = targetsOf(step);
@@ -238,6 +239,7 @@
     const step = STEPS[index];
     if (!step.done || !step.done()) return;
     renderHint(step, true);
+    nextBtn.disabled = false;
     if (doneOnEnter || step.autoNext === false) return;
     clearTimeout(advanceTimer);
     const at = index;
