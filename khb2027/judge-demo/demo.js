@@ -16,6 +16,7 @@
     reveal: 3500,   // 読み上げの案内が出てから句が表示されるまで
     debate: 5000,   // 2句がそろってから「そこまで！」まで（本番では鑑賞・質疑応答）
     ask: 3000,      // 送信・修正の送信の完了から「先生方よろしいでしょうか」まで（修正中は数えない）
+    askAfterTutorial: 2000, // 送信済みのまま使い方の説明を閉じてから「先生方よろしいでしょうか」まで
     judge: TOAST_MS + TOAST_GAP, // 「よろしいでしょうか」を出し終えてから確定（「判定！」と同時）
     advance: 6000,  // 確定から次の対戦まで（本番では得点の読み上げ中）
   };
@@ -106,7 +107,7 @@
     endEl.querySelector('button').focus();
   }
 
-  function schedule() {
+  function schedule(opts = {}) {
     clearTimeout(timer);
     timer = null;
     const phase = server.phase();
@@ -136,7 +137,7 @@
       // 修正中（「修正する」を押して、まだ送り直していない間）は確認を待つ。
       // 送信・修正の送信が終わった時点から数え直す。
       if (editing) return;
-      plan(DELAY.ask, () => {
+      plan(opts.afterTutorial ? DELAY.askAfterTutorial : DELAY.ask, () => {
         const shownAt = toast(LINES.ask);
         plan(afterLine(shownAt, DELAY.judge), () => server.confirm());
       });
@@ -179,7 +180,10 @@
       }
       schedule();
     },
-    resume(reason) { pauses.delete(reason); schedule(); },
+    resume(reason) {
+      pauses.delete(reason);
+      schedule({ afterTutorial: reason === 'tutorial' });
+    },
     setEditing(value) {
       if (editing === !!value) return;
       editing = !!value;

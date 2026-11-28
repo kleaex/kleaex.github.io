@@ -5,6 +5,7 @@
   'use strict';
 
   const DONE_KEY = 'khbJudgeDemo.tutorialDone';
+  const AUTO_NEXT_MS = 1500; // 操作が済んで ✓ が出てから、自動で次の説明へ進むまで
   const demo = window.KHBDemo;
   const server = demo.server;
   const $ = (sel) => document.querySelector(sel);
@@ -45,8 +46,8 @@
       onEnter() {
         // 最初は「披講待ち」のまま見せ、少し待ってから披講順に表示する
         if (bothRevealed()) return;
-        revealTimers.push(setTimeout(() => server.revealNext(), 1800));
-        revealTimers.push(setTimeout(() => server.revealNext(), 3600));
+        revealTimers.push(setTimeout(() => server.revealNext(), 1300));
+        revealTimers.push(setTimeout(() => server.revealNext(), 3100));
       },
     },
     {
@@ -243,7 +244,7 @@
     if (doneOnEnter || step.autoNext === false) return;
     clearTimeout(advanceTimer);
     const at = index;
-    advanceTimer = setTimeout(() => { if (active && index === at) next(); }, 900);
+    advanceTimer = setTimeout(() => { if (active && index === at) next(); }, AUTO_NEXT_MS);
   }
 
   function next() {
