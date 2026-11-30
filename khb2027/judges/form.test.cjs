@@ -72,10 +72,12 @@ function gas() {
   let mailFail = false, saveFail = false, mailCount = 0, lastMail, locked = false, lastHtml;
   const sheet = name => ({
     getLastRow: () => tables.get(name).length,
+    getLastColumn: () => Math.max(0, ...tables.get(name).map(r => r.length)),
     appendRow: row => tables.get(name).push([...row]), setFrozenRows() {},
     getRange: (row, col, count = 1, width = 1) => ({
       getValues: () => Array.from({ length: count }, (_, i) => Array.from({ length: width }, (_, j) => tables.get(name)[row - 1 + i]?.[col - 1 + j] ?? '')),
       setNumberFormat() { return this; },
+      clearContent() { for (let i = 0; i < count; i++) for (let j = 0; j < width; j++) if (tables.get(name)[row - 1 + i]) tables.get(name)[row - 1 + i][col - 1 + j] = ''; return this; },
       setValues(values) {
         if (saveFail && name === 'Responses' && row > 1) throw Error('save failure');
         values.forEach((v, i) => { tables.get(name)[row - 1 + i] ||= []; v.forEach((x, j) => { tables.get(name)[row - 1 + i][col - 1 + j] = x; }); }); return this;
@@ -114,6 +116,26 @@ test('GAS authenticates invitations; forged identity ignored; save and mail occu
   assert.equal(g.sandbox.judgeSubmit_(g.token, base()).ok, true);
   assert.equal(g.mailCount, 1); assert.equal(g.tables.get('Responses').length, 2);
   assert.equal(g.sandbox.judgeExisting_('judge-2'), undefined);
+});
+
+test('setup is repeatable, repairs recognized header-only sheets, and preserves populated data', () => {
+  const g = gas();
+  const originalJudges = JSON.stringify(g.tables.get('Judges'));
+  const originalConfig = JSON.stringify(g.tables.get('Config'));
+  g.tables.get('Responses')[0][3] = 'old_header';
+  g.sandbox.setupJudgeRegistration();
+  assert.notEqual(g.tables.get('Responses')[0][3], 'old_header');
+  assert.equal(JSON.stringify(g.tables.get('Judges')), originalJudges);
+  assert.equal(JSON.stringify(g.tables.get('Config')), originalConfig);
+  assert.equal(g.sandbox.judgeSubmit_(g.token, base()).ok, true);
+  g.tables.get('Responses')[0][3] = 'old_header';
+  const before = JSON.stringify(g.tables.get('Responses'));
+  assert.throws(() => g.sandbox.setupJudgeRegistration(), /Responses.*4列目/);
+  assert.equal(JSON.stringify(g.tables.get('Responses')), before);
+  const unknown = gas();
+  unknown.tables.set('Responses', [['unrecognized', 'headers']]);
+  assert.throws(() => unknown.sandbox.setupJudgeRegistration(), /Responses.*1列目/);
+  assert.deepEqual(unknown.tables.get('Responses'), [['unrecognized', 'headers']]);
 });
 test('GAS separates save failure, mail failure, and receipt privacy', () => {
   const g = gas(); g.failMail();
@@ -233,14 +255,14 @@ test('main form opens without backend or token, supports branches and never send
   assert.equal(vm.runInContext("controls.get('affiliation').necessity.hidden", ui.c), true);
   assert.ok(rules.sections.find(s => s.title === '宿泊先の手配').note.includes('遠方よりお越しの先生方で、宿泊が必要な場合'));
   for (const name of ['transport_receipt_ack', 'accommodation_receipt_ack']) assert.equal(ui.ids.has('field-' + name), false, name);
-  assert.ok(rules.all.find(f => f.name === 'terms_ack').note.includes('旅費（交通費・宿泊費）のお渡しに関するご案内'));
+  assert.ok(rules.all.find(f => f.name === 'terms_ack').note.includes('ご案内文書'));
   assert.equal(rules.all.find(f => f.name === 'terms_ack').checkLabel, '内容を確認しました。');
   assert.equal(ui.ids.has('field-self_transport_methods'), false);
   for (const name of ['self_transport_origin', 'arrival_date', 'arrival_time', 'departure_date', 'departure_time']) assert.equal(ui.ids.has('field-' + name), false);
   assert.equal(rules.sections.some(s => s.title === '現地での滞在予定'), false);
   for (const name of ['transport_receipt_ack', 'accommodation_receipt_ack']) assert.equal(ui.ids.has('field-' + name), false);
   const confirmation = rules.all.find(f => f.name === 'terms_ack');
-  assert.ok(confirmation.note.includes('旅費（交通費・宿泊費）のお渡しに関するご案内'));
+  assert.ok(confirmation.note.includes('ご案内文書'));
   assert.equal(confirmation.checkLabel, '内容を確認しました。');
   assert.equal(confirmation.note.includes('承諾'), false);
   assert.equal(ui.ids.has('field-breakfast_preference'), false);

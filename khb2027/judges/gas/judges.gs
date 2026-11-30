@@ -31,12 +31,12 @@
     field(side + '_date', title + 'の出発日', 'date', true, { when });
     field(side === 'outbound' ? 'outbound_origin' : 'return_destination', title + (side === 'outbound' ? 'の出発地（駅・空港等）' : 'の目的地（駅・空港等）'), 'text', true, { when, placeholder: '例）〇〇駅、〇〇空港など' });
     field(side + '_transport', title + 'の希望交通手段', 'text', false, { when, placeholder: '例）新幹線希望、航空機希望、など' });
-    field(side + '_time_preference', title + 'の希望出発・到着時間', 'textarea', false, { when, placeholder: side === 'outbound' ? '例）午前10時以降に出発、午後5時までに現地到着を希望' : '例）大会終了後すぐに出発を希望' });
+    field(side + '_time_preference', title + 'の希望出発・到着時間', 'textarea', false, { when, placeholder: side === 'outbound' ? '例）午前10時以降に出発、前日午後5時までに現地到着を希望、など' : '例）大会終了後すぐに出発を希望、翌日夕方の出発を希望、など' });
   });
   field('seat_preference', '座席のご希望', 'radio', false, { when: host, options: opt(['window', '窓側'], ['aisle', '通路側'], any), note: 'ご希望の旅程をもとに旅程案を作成し、ご確認いただいたうえで手配いたします。空席状況等により、ご希望に添えない場合がございます。' });
   field('transport_notes', 'その他、交通機関の手配に関するご希望', 'textarea', false, { when: host, note: '乗り換え回数、航空会社、利用空港、お荷物、私用を兼ねた旅程など、手配にあたり留意すべき事項がございましたら、ご記入ください。なお、航空券の手配に必要な情報は、後日個別に確認させていただく場合がございます。' });
   field('transport_consultation', '交通機関の手配に関するご希望・ご相談事項', 'textarea', true, { when: d => d.transport_arrangement === 'other' });
-  section('宿泊先の手配', '遠方よりお越しの先生方で、宿泊が必要な場合は、ご希望をお聞かせください。\n\nご自身で宿泊先を手配される場合は、1名様1泊あたり20,000円（消費税・宿泊税等を含む）を上限として、実費をお支払いいたします。ご自身で手配いただく場合の詳細につきましては、別途ご案内しております「旅費（交通費・宿泊費）のお渡しに関するご案内」をご確認ください。');
+  section('宿泊先の手配', '遠方よりお越しの先生方で、宿泊が必要な場合は、ご希望をお聞かせください。\n\nなお、大会当日は10時から10時15分ごろに会場にお集まりいただき、終了は17時30分ごろを予定しております。\n\nご自身で宿泊先を手配される場合は、1名様1泊あたり20,000円（消費税・宿泊税等を含む）を上限として、実費をお支払いいたします。ご自身で手配いただく場合の詳細につきましては、別途ご案内しております「旅費（交通費・宿泊費）のお渡しに関するご案内」をご確認ください。');
   field('accommodation_arrangement', '宿泊先の手配について、ご希望をお聞かせください。', 'radio', true, { options: arrangement.concat(opt(['none', '宿泊不要'], ['other', 'その他・相談したい'])), guidanceByValue: {
     host: { title: '主催者による宿泊手配の場合', paragraphs: ['宿泊先につきましては、京都駅周辺のビジネスホテルを主催者側にて選定・手配いたします。', '客室は原則としてお一人様1室でのご用意となります。'] },
     self: { title: 'ご自身で宿泊先を手配される場合', paragraphs: ['上限額を超える宿泊施設のご利用を予定されている場合は、ご予約前に実行委員会までご相談ください。'] }
@@ -110,8 +110,14 @@ function judgeBook_() {
 }
 function judgeSheet_(name, headers) {
   const sheet = judgeBook_().getSheetByName(name);
-  if (!sheet || JSON.stringify(sheet.getRange(1, 1, 1, headers.length).getValues()[0]) !== JSON.stringify(headers)) throw new Error('Sheet schema mismatch');
+  judgeValidateSheet_(sheet, name, headers);
   return sheet;
+}
+function judgeValidateSheet_(sheet, name, headers) {
+  if (!sheet) throw new Error('シート「' + name + '」が見つかりません。setupJudgeRegistration を実行してください。');
+  const actual = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
+  const mismatch = headers.findIndex((header, i) => actual[i] !== header);
+  if (mismatch !== -1) throw new Error('シート「' + name + '」の見出しが一致しません（' + (mismatch + 1) + '列目は「' + headers[mismatch] + '」が必要です）。既存データは上書きしていません。シートを削除せず、列構成を確認してください。');
 }
 function judgeRows_(sheet, headers) {
   return sheet.getLastRow() < 2 ? [] : sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues().map((row, i) => Object.assign({ _row: i + 2 }, Object.fromEntries(headers.map((key, j) => [key, row[j]]))));
@@ -223,14 +229,26 @@ function judgeSubmit_(token, input) {
   return { ok: true, submitted: true, mailSent };
 }
 
-/** Run once from the spreadsheet-bound editor. Existing data is never overwritten. */
+/** Run from the spreadsheet-bound editor. Data rows are never overwritten. */
 function setupJudgeRegistration() {
   const book = SpreadsheetApp.getActiveSpreadsheet();
   PropertiesService.getScriptProperties().setProperty('JUDGE_SPREADSHEET_ID', book.getId());
   [['Judges', JUDGE_HEADERS], ['Responses', judgeResponseHeaders_()], ['Management', JUDGE_MANAGEMENT_HEADERS], ['Config', ['key', 'value']]].forEach(([name, headers]) => {
     const sheet = book.getSheetByName(name) || book.insertSheet(name);
-    if (sheet.getLastRow() === 0) { sheet.appendRow(headers); sheet.setFrozenRows(1); }
-    judgeSheet_(name, headers);
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sheet.setFrozenRows(1);
+    } else if (sheet.getLastRow() === 1) {
+      // Only recognized, header-only tables can be updated automatically.
+      const actual = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
+      if (actual[0] === headers[0] && actual[1] === headers[1] && JSON.stringify(actual) !== JSON.stringify(headers)) {
+        sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), headers.length)).clearContent();
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      }
+    }
+    SpreadsheetApp.flush();
+    // Validate the same sheet handle used for initialization, rather than reopening the book.
+    judgeValidateSheet_(sheet, name, headers);
   });
   const config = book.getSheetByName('Config');
   if (config.getLastRow() === 1) {

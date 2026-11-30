@@ -10,8 +10,14 @@ function judgeBook_() {
 }
 function judgeSheet_(name, headers) {
   const sheet = judgeBook_().getSheetByName(name);
-  if (!sheet || JSON.stringify(sheet.getRange(1, 1, 1, headers.length).getValues()[0]) !== JSON.stringify(headers)) throw new Error('Sheet schema mismatch');
+  judgeValidateSheet_(sheet, name, headers);
   return sheet;
+}
+function judgeValidateSheet_(sheet, name, headers) {
+  if (!sheet) throw new Error('シート「' + name + '」が見つかりません。setupJudgeRegistration を実行してください。');
+  const actual = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
+  const mismatch = headers.findIndex((header, i) => actual[i] !== header);
+  if (mismatch !== -1) throw new Error('シート「' + name + '」の見出しが一致しません（' + (mismatch + 1) + '列目は「' + headers[mismatch] + '」が必要です）。既存データは上書きしていません。シートを削除せず、列構成を確認してください。');
 }
 function judgeRows_(sheet, headers) {
   return sheet.getLastRow() < 2 ? [] : sheet.getRange(2, 1, sheet.getLastRow() - 1, headers.length).getValues().map((row, i) => Object.assign({ _row: i + 2 }, Object.fromEntries(headers.map((key, j) => [key, row[j]]))));
@@ -123,14 +129,26 @@ function judgeSubmit_(token, input) {
   return { ok: true, submitted: true, mailSent };
 }
 
-/** Run once from the spreadsheet-bound editor. Existing data is never overwritten. */
+/** Run from the spreadsheet-bound editor. Data rows are never overwritten. */
 function setupJudgeRegistration() {
   const book = SpreadsheetApp.getActiveSpreadsheet();
   PropertiesService.getScriptProperties().setProperty('JUDGE_SPREADSHEET_ID', book.getId());
   [['Judges', JUDGE_HEADERS], ['Responses', judgeResponseHeaders_()], ['Management', JUDGE_MANAGEMENT_HEADERS], ['Config', ['key', 'value']]].forEach(([name, headers]) => {
     const sheet = book.getSheetByName(name) || book.insertSheet(name);
-    if (sheet.getLastRow() === 0) { sheet.appendRow(headers); sheet.setFrozenRows(1); }
-    judgeSheet_(name, headers);
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sheet.setFrozenRows(1);
+    } else if (sheet.getLastRow() === 1) {
+      // Only recognized, header-only tables can be updated automatically.
+      const actual = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
+      if (actual[0] === headers[0] && actual[1] === headers[1] && JSON.stringify(actual) !== JSON.stringify(headers)) {
+        sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), headers.length)).clearContent();
+        sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      }
+    }
+    SpreadsheetApp.flush();
+    // Validate the same sheet handle used for initialization, rather than reopening the book.
+    judgeValidateSheet_(sheet, name, headers);
   });
   const config = book.getSheetByName('Config');
   if (config.getLastRow() === 1) {
