@@ -53,8 +53,8 @@ test('GAS saves before/after stay answers, counts nights and drops obsolete date
   for (const arrangement of ['host', 'self']) {
     const g = gas();
     const d = { ...base(), accommodation_arrangement: arrangement, stay_before: 'no', stay_after: 'yes', room_preference: 'non_smoking', accommodation_receipt_ack: true, checkin_date: '2027-01-10', accessibility_requirements: 'obsolete' };
-    assert.equal(g.sandbox.judgeSubmit_(g.token, { ...d, stay_after: 'no' }).ok, false);
-    assert.equal(g.sandbox.judgeSubmit_(g.token, d).ok, true);
+    assert.equal(g.sandbox.judgeSubmit_({ ...d, stay_after: 'no' }).ok, false);
+    assert.equal(g.sandbox.judgeSubmit_(d).ok, true);
     assert.equal(g.response().stay_before, 'no'); assert.equal(g.response().stay_after, 'yes');
     assert.equal(g.response().accommodation_nights, '1');
     assert.equal('checkin_date' in g.response(), false);
@@ -98,28 +98,31 @@ function gas() {
   sandbox.setupJudgeRegistration();
   const configRow = key => tables.get('Config').find(r => r[0] === key);
   configRow('form_open')[1] = 'true';
-  const token = 'a'.repeat(64), secondToken = 'b'.repeat(64);
-  tables.get('Judges').push(['judge-1', '既存氏名', '既存所属', 'old@example.com', sandbox.judgeHash_(token), '未回答', '']);
-  tables.get('Judges').push(['judge-2', '別の審査員', '', 'other@example.com', sandbox.judgeHash_(secondToken), '未回答', '']);
-  return { sandbox, tables, token, secondToken, configRow, failMail: () => { mailFail = true; }, failSave: () => { saveFail = true; }, get mailCount() { return mailCount; }, get lastMail() { return lastMail; }, get lastHtml() { return lastHtml; }, response: () => sandbox.judgeExisting_('judge-1') };
+  return { sandbox, tables, configRow, failMail: () => { mailFail = true; }, failSave: () => { saveFail = true; }, get mailCount() { return mailCount; }, get lastMail() { return lastMail; }, get lastHtml() { return lastHtml; }, response: () => sandbox.judgeRows_(book.getSheetByName('Responses'), sandbox.judgeResponseHeaders_())[0] };
 }
-test('GAS authenticates invitations; forged identity ignored; save and mail occur once', () => {
+test('GAS accepts common registration without a roster; ignores forged IDs and saves once per email', () => {
   const g = gas();
-  assert.equal(g.sandbox.judgeSubmit_('c'.repeat(64), base()).ok, false);
-  assert.equal(g.sandbox.judgeSubmit_(g.token, { ...base(), terms_ack: false }).ok, false);
+  assert.equal(g.tables.has('Judges'), false);
+  assert.equal(g.sandbox.judgeSubmit_({ ...base(), terms_ack: false }).ok, false);
   assert.equal(g.tables.get('Responses').length, 1);
-  const result = g.sandbox.judgeSubmit_(g.token, { ...base(), judge_id: 'judge-2', additional_notes: '=HYPERLINK("https://example.com")', outbound_origin: 'stale secret' });
+  const submitted = { ...base(), judge_id: 'judge-2', additional_notes: '=HYPERLINK("https://example.com")', outbound_origin: 'stale secret' };
+  const result = g.sandbox.judgeSubmit_(submitted);
   assert.equal(result.ok, true); assert.equal(result.mailSent, true);
-  assert.equal(g.response().judge_id, 'judge-1'); assert.equal(g.response().judge_name, base().judge_name);
+  assert.notEqual(g.response().judge_id, 'judge-2'); assert.equal(g.response().judge_name, base().judge_name);
   assert.equal(g.response().additional_notes[0], "'"); assert.equal(g.response().outbound_origin, '');
   assert.equal(g.response().mail_status, 'sent');
-  assert.equal(g.sandbox.judgeSubmit_(g.token, base()).ok, true);
+  assert.equal(g.sandbox.judgeSubmit_(submitted).ok, true);
   assert.equal(g.mailCount, 1); assert.equal(g.tables.get('Responses').length, 2);
+  assert.equal(g.sandbox.judgeSubmit_({ ...base(), email: 'JUDGE@example.com', profile: '変更した回答' }).ok, false);
+  assert.equal(g.response().profile, base().profile);
   assert.equal(g.sandbox.judgeExisting_('judge-2'), undefined);
+  assert.equal(g.sandbox.judgeSubmit_({ ...base(), email: 'other@example.com' }).ok, true);
+  assert.equal(g.tables.get('Responses').length, 3); assert.equal(g.mailCount, 2);
 });
 
 test('setup is repeatable, repairs recognized header-only sheets, and preserves populated data', () => {
   const g = gas();
+  g.tables.set('Judges', [['judge_id', 'judge_name', 'access_token_hash'], ['legacy-id', '旧名簿', 'legacy-hash']]);
   const originalJudges = JSON.stringify(g.tables.get('Judges'));
   const originalConfig = JSON.stringify(g.tables.get('Config'));
   g.tables.get('Responses')[0][3] = 'old_header';
@@ -127,7 +130,7 @@ test('setup is repeatable, repairs recognized header-only sheets, and preserves 
   assert.notEqual(g.tables.get('Responses')[0][3], 'old_header');
   assert.equal(JSON.stringify(g.tables.get('Judges')), originalJudges);
   assert.equal(JSON.stringify(g.tables.get('Config')), originalConfig);
-  assert.equal(g.sandbox.judgeSubmit_(g.token, base()).ok, true);
+  assert.equal(g.sandbox.judgeSubmit_(base()).ok, true);
   g.tables.get('Responses')[0][3] = 'old_header';
   const before = JSON.stringify(g.tables.get('Responses'));
   assert.throws(() => g.sandbox.setupJudgeRegistration(), /Responses.*4列目/);
@@ -140,32 +143,32 @@ test('setup is repeatable, repairs recognized header-only sheets, and preserves 
 test('GAS separates save failure, mail failure, and receipt privacy', () => {
   const g = gas(); g.failMail();
   const d = { ...base(), dietary_requirements: 'allergy-secret', accessibility_requirements: 'support-secret', additional_notes: 'note-secret' };
-  const result = g.sandbox.judgeSubmit_(g.token, d);
+  const result = g.sandbox.judgeSubmit_(d);
   assert.equal(result.ok, true); assert.equal(result.mailSent, false); assert.equal(g.response().mail_status, 'failed');
-  for (const secret of ['allergy-secret', 'support-secret', 'note-secret', g.token]) assert.equal(g.lastMail.body.includes(secret), false);
-  assert.equal(g.sandbox.judgeSubmit_(g.token, d).mailSent, false); assert.equal(g.mailCount, 1);
+  for (const secret of ['allergy-secret', 'support-secret', 'note-secret']) assert.equal(g.lastMail.body.includes(secret), false);
+  assert.equal(g.sandbox.judgeSubmit_(d).mailSent, false); assert.equal(g.mailCount, 1);
   const broken = gas(); broken.failSave();
-  assert.throws(() => broken.sandbox.judgeSubmit_(broken.token, base())); assert.equal(broken.mailCount, 0); assert.equal(broken.response(), undefined);
+  assert.throws(() => broken.sandbox.judgeSubmit_(base())); assert.equal(broken.mailCount, 0); assert.equal(broken.response(), undefined);
 });
 test('closed and expired receptions reject new registrations', () => {
   const g = gas(); g.configRow('form_open')[1] = 'false';
-  assert.equal(g.sandbox.judgeSubmit_(g.token, base()).ok, false);
+  assert.equal(g.sandbox.judgeSubmit_(base()).ok, false);
   g.configRow('form_open')[1] = 'true'; g.configRow('response_deadline')[1] = '2000-01-01T23:59:59+09:00';
-  assert.equal(g.sandbox.judgeSubmit_(g.token, base()).ok, false); assert.equal(g.mailCount, 0);
+  assert.equal(g.sandbox.judgeSubmit_(base()).ok, false); assert.equal(g.mailCount, 0);
 });
 test('GAS transport does not expose other responses or allow script injection', () => {
   const g = gas();
-  const post = (action, token = g.token, origin = 'https://kleaex.github.io') => g.sandbox.doPost({ parameter: { action, token, replyOrigin: origin, requestId: crypto.randomUUID(), payload: JSON.stringify(base()) } });
-  post('load'); assert.ok(g.lastHtml.includes('既存氏名')); assert.equal(g.lastHtml.includes('other@example.com'), false); assert.equal(g.lastHtml.includes(g.token), false);
-  post('load', g.token, 'https://evil.example'); assert.equal(g.lastHtml, 'アクセスできません。');
-  g.tables.get('Judges')[1][1] = '</script><script>alert(1)</script>';
+  const post = (action, origin = 'https://kleaex.github.io') => g.sandbox.doPost({ parameter: { action, replyOrigin: origin, requestId: crypto.randomUUID(), payload: JSON.stringify(base()) } });
+  post('load'); assert.ok(g.lastHtml.includes('"ok":true')); assert.equal(g.lastHtml.includes('judge_name'), false);
+  post('load', 'https://evil.example'); assert.equal(g.lastHtml, 'アクセスできません。');
+  g.configRow('venue_name')[1] = '</script><script>alert(1)</script>';
   post('load'); assert.equal(g.lastHtml.includes('</script><script>'), false); assert.ok(g.lastHtml.includes('\\u003c'));
-  post('submit'); assert.equal(g.response().mail_status, 'sent'); post('load'); assert.ok(g.lastHtml.includes('"submitted":true')); assert.equal(g.lastHtml.includes('試験用プロフィール'), false);
+  post('submit'); assert.equal(g.response().mail_status, 'sent'); post('load'); assert.equal(g.lastHtml.includes('"submitted":true'), false); assert.equal(g.lastHtml.includes('試験用プロフィール'), false); assert.equal(g.lastHtml.includes(base().email), false);
 });
 
 // Run the real frontend controller against a small DOM harness and a simulated
 // HtmlService response. This checks the flow, not browser rendering or live GAS.
-async function frontend({ submitFails = false, preview = false, token = 'a'.repeat(64) } = {}) {
+async function frontend({ submitFails = false, preview = false } = {}) {
   const ids = new Map(), listeners = new Map(), requests = [];
   class Element {
     constructor(tag) { this.tagName = tag; this.children = []; this.value = ''; this.checked = false; this.hidden = false; this.handlers = {}; this.classList = { toggle() {} }; }
@@ -181,7 +184,7 @@ async function frontend({ submitFails = false, preview = false, token = 'a'.repe
     remove() { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1); }
     submit() {
       const data = Object.fromEntries(this.children.map(c => [c.name, c.value])); requests.push(data);
-      const result = data.action === 'load' ? { ok: true, config: {}, judge: {} } : submitFails ? { ok: false, message: '試験用保存エラー' } : { ok: true, mailSent: false };
+      const result = data.action === 'load' ? { ok: true, config: {} } : submitFails ? { ok: false, message: '試験用保存エラー' } : { ok: true, mailSent: false };
       for (const fn of listeners.get('message') || []) fn({ origin: 'https://script.google.com', data: { ...result, source: 'khb2027-judges', action: data.action, requestId: data.requestId } });
     }
   }
@@ -193,7 +196,7 @@ async function frontend({ submitFails = false, preview = false, token = 'a'.repe
   body.append(form);
   const win = { addEventListener(k, fn) { const set = listeners.get(k) || new Set(); set.add(fn); listeners.set(k, set); }, removeEventListener(k, fn) { listeners.get(k)?.delete(fn); } };
   const document = { body, createElement: tag => make(tag), createTextNode: text => ({ textContent: text }), getElementById: id => ids.get(id) || null, querySelector: () => form, querySelectorAll: () => steps };
-  const c = vm.createContext({ window: win, document, crypto, URLSearchParams, setTimeout, clearTimeout, history: { replaceState() {} }, location: { hash: token ? '#token=' + token : '', pathname: '/khb2027/judges/', search: '', origin: 'http://localhost:8766' } });
+  const c = vm.createContext({ window: win, document, crypto, URLSearchParams, setTimeout, clearTimeout, location: { hash: '', pathname: '/khb2027/judges/', search: '', origin: 'http://localhost:8766' } });
   vm.runInContext(schema, c); win.JudgeForm = c.JudgeForm;
   const code = fs.readFileSync(path.join(__dirname, 'form.js'), 'utf8').replace(/const JUDGE_GAS_URL = '[^']*';/, preview ? "const JUDGE_GAS_URL = '';" : "const JUDGE_GAS_URL = 'https://script.google.com/test';");
   vm.runInContext(code, c); await new Promise(resolve => setImmediate(resolve));
@@ -237,7 +240,7 @@ test('main form opens without backend or token, supports branches and never send
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.ok(html.includes('<script src="form.js" defer></script>'));
   assert.equal(html.includes('type="module"'), false);
-  const ui = await frontend({ preview: true, token: '' });
+  const ui = await frontend({ preview: true });
   assert.equal(ui.form.hidden, false); assert.equal(ui.ids.get('preview-notice').hidden, false);
   assert.equal(ui.requests.length, 0);
   ui.fill({ ...base(), transport_arrangement: 'host', accommodation_arrangement: 'host' });
@@ -294,11 +297,12 @@ test('main form opens without backend or token, supports branches and never send
   ui.ids.get('edit').onclick(); assert.equal(ui.form.hidden, false);
 });
 
-test('configured form still requires an invitation; single-file GAS artifact matches its sources', async () => {
-  const ui = await frontend({ token: '' });
-  assert.equal(ui.form.hidden, true);
-  assert.equal(ui.requests.length, 0);
-  assert.ok(ui.ids.get('status').textContent.includes('個別にご案内した登録用URL'));
+test('configured common form opens with blank fields and no token; GAS artifact matches sources', async () => {
+  const ui = await frontend();
+  assert.equal(ui.form.hidden, false);
+  assert.equal(ui.requests.length, 1);
+  assert.equal('token' in ui.requests[0], false);
+  assert.equal(ui.ids.get('judge_name').value, ''); assert.equal(ui.ids.get('email').value, '');
   assert.deepEqual(Object.keys(buildOutputs()), ['gas/judges.gs']);
   for (const [name, expected] of Object.entries(buildOutputs())) assert.equal(fs.readFileSync(path.join(__dirname, name), 'utf8').replace(/\r\n/g, '\n'), expected, name + ' must be regenerated');
 });

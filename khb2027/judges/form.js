@@ -107,9 +107,6 @@ const $ = id => document.getElementById(id);
 const form = $('judge-form') || document.querySelector('form');
 const status = $('status');
 const isPreview = !JUDGE_GAS_URL;
-const token = new URLSearchParams(location.hash.slice(1)).get('token') || '';
-// Keep invitation credentials out of the address bar and browser referrers.
-if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 let config = {}, snapshot = null, pending = false, finished = false;
 const controls = new Map();
 function node(tag, text, className) {
@@ -229,7 +226,7 @@ function rpc(action, payload = {}) {
     const id = crypto.randomUUID();
     const iframe = node('iframe'); iframe.name = 'judge-' + id; iframe.hidden = true;
     const request = node('form'); request.hidden = true; request.method = 'post'; request.action = JUDGE_GAS_URL; request.target = iframe.name;
-    for (const [name, value] of Object.entries({ action, token, requestId: id, replyOrigin: location.origin, payload: JSON.stringify(payload) })) {
+    for (const [name, value] of Object.entries({ action, requestId: id, replyOrigin: location.origin, payload: JSON.stringify(payload) })) {
       const input = node('input'); input.type = 'hidden'; input.name = name; input.value = value; request.append(input);
     }
     let timer;
@@ -300,15 +297,13 @@ async function init() {
     $('send').textContent = '表示確認中のため送信できません';
     return;
   }
-  if (!/^[a-f0-9]{64}$/.test(token)) { status.textContent = '個別にご案内した登録用URLからアクセスしてください。'; return; }
-  status.textContent = '登録情報を確認しています……';
+  status.textContent = '受付状況を確認しています……';
   try {
     const result = await rpc('load');
-    if (result.submitted) { complete(result); return; }
     config = result.config;
     const labels = { event_date: '開催日', venue_name: '会場', venue_address: '会場住所', assembly_time: '集合予定時刻', event_end_time: '終了予定時刻', response_deadline: 'ご回答期限', organizer_name: '主催' };
     Object.entries(labels).forEach(([key, label]) => { if (config[key]) $('event-details').append(node('dt', label), node('dd', config[key])); });
-    build(result.judge); form.hidden = false; status.textContent = '';
-  } catch (error) { status.textContent = error.message + ' ページを再読み込みする場合は、元の個別URLから開き直してください。'; }
+    build({}); form.hidden = false; status.textContent = '';
+  } catch (error) { status.textContent = error.message + ' 時間をおいてページを再読み込みしてください。'; }
 }
 init();
