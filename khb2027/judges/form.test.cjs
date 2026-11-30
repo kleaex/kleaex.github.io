@@ -287,7 +287,7 @@ async function frontend({ submitFails = false, preview = false, existingRegistra
   const steps = [make('li'), make('li'), make('li')];
   for (const id of ['intro', 'status', 'review', 'complete', 'review-content', 'mail-status', 'edit', 'send', 'event-details', 'preview-notice', 'completion-heading', 'overwrite-dialog', 'overwrite-code-form', 'overwrite-code-fields', 'overwrite-code', 'overwrite-status', 'overwrite-request', 'overwrite-confirm', 'overwrite-cancel']) body.append(make('div', id));
   body.append(form);
-  const win = { addEventListener(k, fn) { const set = listeners.get(k) || new Set(); set.add(fn); listeners.set(k, set); }, removeEventListener(k, fn) { listeners.get(k)?.delete(fn); } };
+  const win = { scrollTo(options) { this.scrollOptions = options; }, addEventListener(k, fn) { const set = listeners.get(k) || new Set(); set.add(fn); listeners.set(k, set); }, removeEventListener(k, fn) { listeners.get(k)?.delete(fn); } };
   const document = { body, createElement: tag => make(tag), createTextNode: text => ({ textContent: text }), getElementById: id => ids.get(id) || null, querySelector: () => form, querySelectorAll: () => steps };
   const c = vm.createContext({ window: win, document, crypto, URLSearchParams, setTimeout, clearTimeout, location: { hash: '', pathname: '/khb2027/judges/', search: '', origin: 'http://localhost:8766' } });
   vm.runInContext(schema, c); win.JudgeForm = c.JudgeForm;
@@ -311,7 +311,7 @@ test('frontend builds sections in order and completes review/edit/submit without
   assert.equal(ui.ids.get('field-outbound_origin').hidden, true);
   ui.form.handlers.submit({ preventDefault() {} });
   assert.equal(ui.ids.get('review').hidden, false); assert.equal(ui.form.hidden, true);
-  assert.equal(ui.ids.get('review').scrollOptions.block, 'start');
+  assert.equal(ui.c.window.scrollOptions.top, 0);
   assert.equal(ui.ids.get('review').focusOptions.preventScroll, true);
   ui.ids.get('edit').onclick(); assert.equal(ui.form.hidden, false);
   assert.equal(ui.ids.get('judge_name').value, base().judge_name);

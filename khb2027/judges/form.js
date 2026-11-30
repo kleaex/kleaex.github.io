@@ -322,7 +322,7 @@ form.addEventListener('submit', event => {
   });
   form.hidden = true; $('review').hidden = false; status.textContent = ''; step(1);
   $('review').focus({ preventScroll: true });
-  $('review').scrollIntoView({ block: 'start', behavior: 'auto' });
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 });
 $('edit').onclick = () => { if (pending) return; $('review').hidden = true; form.hidden = false; status.textContent = ''; step(0); controls.get('judge_name').inputs[0].focus(); };
 function lockSending(locked) {
