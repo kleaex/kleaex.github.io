@@ -43,10 +43,27 @@
       <div class="form-actions"><button id="edit" class="secondary-button" type="button">修正する</button><button id="send" class="submit" type="button">回答を送信する</button></div>
     </section>
     <section id="complete" class="completion" tabindex="-1" hidden>
-      <h2>審査員登録を受け付けました</h2>
+      <h2 id="completion-heading">審査員登録を受け付けました</h2>
       <p>ご登録ありがとうございました。<span id="mail-status">入力いただいたメールアドレスに自動返信メールをお送りしましたので、ご確認ください。</span><br>通常、メールは1分以内に届きます。迷惑メールなどをご確認いただいたうえで、メールが届いていない場合は、お手数ですが関西文芸交流会 関西俳句バトル担当(<a href="mailto:klea.ex+khb@gmail.com">klea.ex+khb@gmail.com</a>)までご連絡ください。<br>また、内容に関するご質問がある場合、または変更がある場合は、年末年始期間中でも、上記メールアドレスまでご連絡くださいますようお願いします。<br>「関西俳句バトル2027」へのご協力、ありがとうございます。当日はどうぞよろしくお願いいたします。</p>
     </section>
   </main>
+  <dialog id="overwrite-dialog" aria-labelledby="overwrite-heading">
+    <h3 id="overwrite-heading">登録内容を上書きしますか？</h3>
+    <p>このメールアドレスでは、すでに登録を受け付けています。今回入力した内容ですべての回答を上書きします。よろしければ、ご登録のメールアドレスへ確認コードを送信します。</p>
+    <p id="overwrite-status" class="form-status" role="status" aria-live="polite"></p>
+    <form id="overwrite-code-form" class="submitform">
+      <div id="overwrite-code-fields" hidden>
+        <label class="field-label" for="overwrite-code">メールに届いた確認コード</label>
+        <input id="overwrite-code" class="haiku" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6桁の数字">
+        <p class="form-note">確認コードの有効期限は10分です。再送は60秒後にできます。</p>
+      </div>
+      <div class="dialog-actions">
+        <button id="overwrite-cancel" class="secondary-button" type="button">上書きしない</button>
+        <button id="overwrite-request" class="secondary-button" type="button">上書きして確認コードを送る</button>
+        <button id="overwrite-confirm" class="submit" type="submit" hidden>上書きして送信する</button>
+      </div>
+    </form>
+  </dialog>
   <footer class="page-footer"><p>関西文芸交流会 関西俳句バトル担当</p><p><a href="mailto:klea.ex+khb@gmail.com">klea.ex+khb@gmail.com</a></p></footer>
   <script src="form.js" defer></script>
 </body>

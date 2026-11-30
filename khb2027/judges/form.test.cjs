@@ -90,7 +90,7 @@ function gas() {
     SpreadsheetApp: { getActiveSpreadsheet: () => book, openById: () => book, flush() {} },
     Utilities: { getUuid: () => crypto.randomUUID(), DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, computeDigest: (_, t) => [...crypto.createHash('sha256').update(t).digest()], formatDate: () => '2026/11/29 12:00:00' },
     LockService: { getScriptLock: () => ({ waitLock() { assert.equal(locked, false); locked = true; }, releaseLock() { locked = false; }, hasLock: () => locked }) },
-    MailApp: { sendEmail(mail) { assert.equal(locked, false); mailCount++; lastMail = mail; if (mailFail) throw Error('mail failure'); } },
+    GmailApp: { getAliases: () => ['klea.ex+autoreply@gmail.com'], sendEmail(to, subject, body, options) { assert.equal(locked, false); mailCount++; lastMail = { to, subject, body, ...options }; if (mailFail) throw Error('mail failure'); } },
     HtmlService: { XFrameOptionsMode: { ALLOWALL: 'all' }, createHtmlOutput(html) { lastHtml = html; return { setXFrameOptionsMode() { return this; } }; } },
   });
   // The generated deployment artifact includes the exact frontend rules.
@@ -98,7 +98,7 @@ function gas() {
   sandbox.setupJudgeRegistration();
   const configRow = key => tables.get('Config').find(r => r[0] === key);
   configRow('form_open')[1] = 'true';
-  return { sandbox, tables, configRow, failMail: () => { mailFail = true; }, failSave: () => { saveFail = true; }, get mailCount() { return mailCount; }, get lastMail() { return lastMail; }, get lastHtml() { return lastHtml; }, response: () => sandbox.judgeRows_(book.getSheetByName('Responses'), sandbox.judgeResponseHeaders_())[0] };
+  return { sandbox, tables, properties, configRow, failMail: () => { mailFail = true; }, failSave: (value = true) => { saveFail = value; }, get mailCount() { return mailCount; }, get lastMail() { return lastMail; }, get lastHtml() { return lastHtml; }, response: () => sandbox.judgeRows_(book.getSheetByName('Responses'), sandbox.judgeResponseHeaders_())[0] };
 }
 test('GAS accepts common registration without a roster; ignores forged IDs and saves once per email', () => {
   const g = gas();
@@ -113,7 +113,7 @@ test('GAS accepts common registration without a roster; ignores forged IDs and s
   assert.equal(g.response().mail_status, 'sent');
   assert.equal(g.sandbox.judgeSubmit_(submitted).ok, true);
   assert.equal(g.mailCount, 1); assert.equal(g.tables.get('Responses').length, 2);
-  assert.equal(g.sandbox.judgeSubmit_({ ...base(), email: 'JUDGE@example.com', profile: '変更した回答' }).ok, false);
+  assert.equal(g.sandbox.judgeSubmit_({ ...base(), email: 'JUDGE@example.com', profile: '変更した回答' }).requiresOverwrite, true);
   assert.equal(g.response().profile, base().profile);
   assert.equal(g.sandbox.judgeExisting_('judge-2'), undefined);
   assert.equal(g.sandbox.judgeSubmit_({ ...base(), email: 'other@example.com' }).ok, true);
@@ -145,16 +145,105 @@ test('GAS separates save failure, mail failure, and receipt privacy', () => {
   const d = { ...base(), dietary_requirements: 'allergy-secret', accessibility_requirements: 'support-secret', additional_notes: 'note-secret' };
   const result = g.sandbox.judgeSubmit_(d);
   assert.equal(result.ok, true); assert.equal(result.mailSent, false); assert.equal(g.response().mail_status, 'failed');
-  for (const secret of ['allergy-secret', 'support-secret', 'note-secret']) assert.equal(g.lastMail.body.includes(secret), false);
+  for (const secret of ['allergy-secret', 'support-secret']) assert.equal(g.lastMail.body.includes(secret), false);
+  assert.ok(g.lastMail.body.includes('note-secret'));
   assert.equal(g.sandbox.judgeSubmit_(d).mailSent, false); assert.equal(g.mailCount, 1);
   const broken = gas(); broken.failSave();
   assert.throws(() => broken.sandbox.judgeSubmit_(base())); assert.equal(broken.mailCount, 0); assert.equal(broken.response(), undefined);
+});
+
+test('receipt follows the requested template, addresses and condition for host arrangements', () => {
+  const g = gas();
+  const sentence = 'いただいた内容をもとに、ご紹介情報の準備と交通・宿泊等の調整を進めさせていただきます。手配内容の詳細は、改めてご案内いたします。';
+  for (const transport of ['host', 'self', 'other']) for (const hotel of ['host', 'self', 'none', 'other']) {
+    const mail = g.sandbox.judgeReceipt_({ ...base(), affiliation: '試験結社', additional_notes: '一般連絡', transport_arrangement: transport, accommodation_arrangement: hotel, stay_before: 'yes', stay_after: 'no', submitted_at: new Date() }, {});
+    assert.equal(mail.body.includes(sentence), transport === 'host' || hotel === 'host', transport + '/' + hotel);
+    for (const text of ['種別：審査員', 'お名前：試験 太郎', '所属・結社等：試験結社', 'プロフィール：試験用プロフィール', '内容を確認しました。', '一般連絡', 'フォーム送信日時：', '確認コード']) assert.ok(mail.body.includes(text), text);
+    assert.ok(mail.subject.startsWith('【自動返信】試験 太郎様'));
+    assert.equal(mail.options.from, 'klea.ex+autoreply@gmail.com');
+    assert.equal(mail.options.cc, 'klea.ex+khb@gmail.com');
+    assert.equal(mail.options.replyTo, 'klea.ex+khb@gmail.com');
+  }
+  assert.ok(g.sandbox.checkJudgeMailSender().includes('メールは送信していません'));
+  g.sandbox.GmailApp.getAliases = () => [];
+  assert.throws(() => g.sandbox.checkJudgeMailSender(), /送信元エイリアス/);
 });
 test('closed and expired receptions reject new registrations', () => {
   const g = gas(); g.configRow('form_open')[1] = 'false';
   assert.equal(g.sandbox.judgeSubmit_(base()).ok, false);
   g.configRow('form_open')[1] = 'true'; g.configRow('response_deadline')[1] = '2000-01-01T23:59:59+09:00';
   assert.equal(g.sandbox.judgeSubmit_(base()).ok, false); assert.equal(g.mailCount, 0);
+});
+
+function prepareOverwrite(g, changes = {}) {
+  const data = { ...base(), profile: '変更後のプロフィール', ...changes };
+  const check = g.sandbox.judgeSubmit_(data);
+  assert.equal(check.requiresOverwrite, true);
+  const sent = g.sandbox.judgeRequestEditCode_({ ...data, expectedVersion: check.version });
+  assert.equal(sent.ok, true);
+  const code = g.lastMail.body.match(/\n\n(\d{6})\n\n/)[1];
+  return { ...data, overwrite: true, expectedVersion: check.version, challengeId: sent.challengeId, code };
+}
+test('overwrite needs confirmation and an emailed code; preserves history and sends a change receipt', () => {
+  const g = gas(); g.sandbox.judgeSubmit_(base());
+  const original = g.response();
+  const changed = { ...base(), profile: '変更後のプロフィール' };
+  assert.equal(g.sandbox.judgeSubmit_(changed).requiresOverwrite, true);
+  assert.equal(g.sandbox.judgeSubmit_({ ...changed, overwrite: true }).ok, false);
+  assert.equal(g.response().profile, base().profile); assert.equal(g.mailCount, 1);
+  const approved = prepareOverwrite(g);
+  assert.equal(g.lastMail.to, base().email);
+  assert.equal(g.lastMail.cc, undefined); // Verification codes are never copied to operators.
+  assert.equal(g.lastMail.from, 'klea.ex+autoreply@gmail.com');
+  const state = JSON.parse(g.properties.get(g.sandbox.judgeEditKey_(base().email)));
+  assert.equal(state.plainCode, undefined); assert.notEqual(state.codeHash, approved.code);
+  assert.equal(g.sandbox.judgeSubmit_(approved).overwritten, true);
+  assert.equal(g.tables.get('Responses').length, 2);
+  assert.equal(g.response().judge_id, original.judge_id);
+  assert.equal(g.response().profile, changed.profile);
+  assert.equal(g.response().submitted_at, original.submitted_at);
+  const historyHeaders = ['archived_at', ...g.sandbox.judgeResponseHeaders_()];
+  const history = g.sandbox.judgeRows_({ getLastRow: () => g.tables.get('ResponsesHistory').length, getRange: () => ({ getValues: () => g.tables.get('ResponsesHistory').slice(1) }) }, historyHeaders);
+  assert.equal(history[0].profile, base().profile);
+  assert.equal(g.tables.get('Management').length, 2);
+  assert.ok(g.lastMail.subject.includes('登録内容変更のお知らせ'));
+  assert.equal(g.lastMail.cc, 'klea.ex+khb@gmail.com');
+  const count = g.mailCount;
+  assert.equal(g.sandbox.judgeSubmit_(approved).ok, true); assert.equal(g.mailCount, count);
+  assert.equal(g.sandbox.judgeSubmit_({ ...approved, profile: '再利用攻撃' }).ok, false);
+});
+test('edit codes are bound to the proposed answers, expire and lock after five mistakes', () => {
+  const g = gas(); g.sandbox.judgeSubmit_(base()); const approved = prepareOverwrite(g);
+  assert.equal(g.sandbox.judgeSubmit_({ ...approved, profile: 'コード送信後に変えた内容' }).ok, false);
+  const wrongCode = approved.code === '000000' ? '111111' : '000000';
+  for (let i = 0; i < 5; i++) assert.equal(g.sandbox.judgeSubmit_({ ...approved, code: wrongCode }).ok, false);
+  assert.equal(g.sandbox.judgeSubmit_(approved).ok, false);
+  assert.equal(g.response().profile, base().profile);
+  const expired = gas(); expired.sandbox.judgeSubmit_(base()); const old = prepareOverwrite(expired);
+  const key = expired.sandbox.judgeEditKey_(base().email), state = JSON.parse(expired.properties.get(key));
+  state.expiresAt = Date.now() - 1; expired.properties.set(key, JSON.stringify(state));
+  assert.equal(expired.sandbox.judgeSubmit_(old).ok, false);
+  assert.equal(expired.response().profile, base().profile);
+});
+test('code resends are limited, closed forms reject edits and failed code mail cannot authorize', () => {
+  const g = gas(); g.sandbox.judgeSubmit_(base()); const approved = prepareOverwrite(g);
+  const count = g.mailCount;
+  assert.equal(g.sandbox.judgeRequestEditCode_(approved).ok, false); assert.equal(g.mailCount, count);
+  g.configRow('form_open')[1] = 'false';
+  assert.equal(g.sandbox.judgeSubmit_(approved).ok, false);
+  assert.equal(g.sandbox.judgeRequestEditCode_(approved).ok, false);
+  const failed = gas(); failed.sandbox.judgeSubmit_(base()); failed.failMail();
+  const data = { ...base(), profile: '変更' }, check = failed.sandbox.judgeSubmit_(data);
+  assert.equal(failed.sandbox.judgeRequestEditCode_({ ...data, expectedVersion: check.version }).ok, false);
+  assert.equal(failed.response().profile, base().profile);
+  assert.equal(JSON.parse(failed.properties.get(failed.sandbox.judgeEditKey_(base().email))).codeHash, '');
+});
+test('failed overwrite writes can be retried without duplicating history', () => {
+  const g = gas(); g.sandbox.judgeSubmit_(base()); const approved = prepareOverwrite(g);
+  g.failSave(); assert.throws(() => g.sandbox.judgeSubmit_(approved));
+  assert.equal(g.response().profile, base().profile);
+  g.failSave(false); assert.equal(g.sandbox.judgeSubmit_(approved).ok, true);
+  assert.equal(g.tables.get('ResponsesHistory').length, 2);
 });
 test('GAS transport does not expose other responses or allow script injection', () => {
   const g = gas();
@@ -168,7 +257,7 @@ test('GAS transport does not expose other responses or allow script injection', 
 
 // Run the real frontend controller against a small DOM harness and a simulated
 // HtmlService response. This checks the flow, not browser rendering or live GAS.
-async function frontend({ submitFails = false, preview = false } = {}) {
+async function frontend({ submitFails = false, preview = false, existingRegistration = false } = {}) {
   const ids = new Map(), listeners = new Map(), requests = [];
   class Element {
     constructor(tag) { this.tagName = tag; this.children = []; this.value = ''; this.checked = false; this.hidden = false; this.handlers = {}; this.classList = { toggle() {} }; }
@@ -182,10 +271,13 @@ async function frontend({ submitFails = false, preview = false } = {}) {
     addEventListener(k, fn) { this.handlers[k] = fn; }
     focus(options) { this.focused = true; this.focusOptions = options; }
     scrollIntoView(options) { this.scrollOptions = options; }
+    showModal() { this.open = true; }
+    close() { this.open = false; }
     remove() { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1); }
     submit() {
       const data = Object.fromEntries(this.children.map(c => [c.name, c.value])); requests.push(data);
-      const result = data.action === 'load' ? { ok: true, config: {} } : submitFails ? { ok: false, message: '試験用保存エラー' } : { ok: true, mailSent: false };
+      const payload = JSON.parse(data.payload);
+      const result = data.action === 'load' ? { ok: true, config: {} } : submitFails ? { ok: false, message: '試験用保存エラー' } : data.action === 'request-edit-code' ? { ok: true, challengeId: 'challenge-1', message: '確認コードを送信しました。' } : existingRegistration && !payload.overwrite ? { ok: true, requiresOverwrite: true, version: 'version-1' } : { ok: true, mailSent: false, overwritten: !!payload.overwrite };
       for (const fn of listeners.get('message') || []) fn({ origin: 'https://script.google.com', data: { ...result, source: 'khb2027-judges', action: data.action, requestId: data.requestId } });
     }
   }
@@ -193,7 +285,7 @@ async function frontend({ submitFails = false, preview = false } = {}) {
   const body = make('body'); const form = make('form');
   form.append(make('section', 'privacy'), make('div', 'errors'), make('div', 'actions'));
   const steps = [make('li'), make('li'), make('li')];
-  for (const id of ['intro', 'status', 'review', 'complete', 'review-content', 'mail-status', 'edit', 'send', 'event-details', 'preview-notice']) body.append(make('div', id));
+  for (const id of ['intro', 'status', 'review', 'complete', 'review-content', 'mail-status', 'edit', 'send', 'event-details', 'preview-notice', 'completion-heading', 'overwrite-dialog', 'overwrite-code-form', 'overwrite-code-fields', 'overwrite-code', 'overwrite-status', 'overwrite-request', 'overwrite-confirm', 'overwrite-cancel']) body.append(make('div', id));
   body.append(form);
   const win = { addEventListener(k, fn) { const set = listeners.get(k) || new Set(); set.add(fn); listeners.set(k, set); }, removeEventListener(k, fn) { listeners.get(k)?.delete(fn); } };
   const document = { body, createElement: tag => make(tag), createTextNode: text => ({ textContent: text }), getElementById: id => ids.get(id) || null, querySelector: () => form, querySelectorAll: () => steps };
@@ -237,6 +329,31 @@ test('frontend keeps answers after save error and enables retry', async () => {
   assert.equal(ui.ids.get('status').textContent, '試験用保存エラー');
   assert.equal(ui.ids.get('send').disabled, false); assert.equal(ui.ids.get('edit').disabled, false);
   ui.ids.get('edit').onclick(); assert.equal(ui.ids.get('profile').value, base().profile);
+});
+
+test('overwrite dialog supports cancellation, code entry and confirmed resubmission', async () => {
+  const ui = await frontend({ existingRegistration: true });
+  ui.fill(base()); ui.form.handlers.submit({ preventDefault() {} });
+  await ui.ids.get('send').onclick();
+  assert.equal(ui.ids.get('overwrite-dialog').open, true);
+  assert.equal(ui.requests.length, 2);
+  ui.ids.get('overwrite-cancel').onclick();
+  assert.equal(ui.ids.get('overwrite-dialog').open, false); assert.equal(ui.requests.length, 2);
+  await ui.ids.get('send').onclick();
+  await ui.ids.get('overwrite-request').onclick();
+  assert.equal(ui.requests.at(-1).action, 'request-edit-code');
+  assert.equal(ui.ids.get('overwrite-code-fields').hidden, false);
+  ui.ids.get('overwrite-code').value = '123';
+  const before = ui.requests.length;
+  await ui.ids.get('overwrite-code-form').handlers.submit({ preventDefault() {} });
+  assert.equal(ui.requests.length, before);
+  ui.ids.get('overwrite-code').value = '123456';
+  await ui.ids.get('overwrite-code-form').handlers.submit({ preventDefault() {} });
+  const payload = JSON.parse(ui.requests.at(-1).payload);
+  assert.equal(payload.overwrite, true); assert.equal(payload.expectedVersion, 'version-1');
+  assert.equal(payload.challengeId, 'challenge-1'); assert.equal(payload.code, '123456');
+  assert.equal(ui.ids.get('overwrite-dialog').open, false);
+  assert.equal(ui.ids.get('completion-heading').textContent, '登録内容の変更を受け付けました');
 });
 
 test('phone warning appears beside the field on blur or review and clears after correction', async () => {

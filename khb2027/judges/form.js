@@ -108,6 +108,7 @@ const form = $('judge-form') || document.querySelector('form');
 const status = $('status');
 const isPreview = !JUDGE_GAS_URL;
 let config = {}, snapshot = null, pending = false, finished = false;
+let overwriteVersion = '', overwriteChallenge = '';
 let phoneTouched = false;
 const controls = new Map();
 const copyFields = {
@@ -288,6 +289,8 @@ function rpc(action, payload = {}) {
 }
 function complete(result) {
   finished = true;
+  if ($('overwrite-dialog').open) $('overwrite-dialog').close();
+  $('completion-heading').textContent = result.overwritten ? '登録内容の変更を受け付けました' : '審査員登録を受け付けました';
   form.hidden = true; $('review').hidden = true; $('event-details').hidden = true; $('complete').hidden = false;
   $('mail-status').textContent = result.mailSent === false ? '登録は完了していますが、受付メールを送信できませんでした。再送せず、担当までご連絡ください。' : result.mailSent === true ? 'ご登録のメールアドレスへ受付メールを送信しました。' : '登録済みです。変更がある場合は、担当までご連絡ください。';
   status.textContent = ''; step(2); $('complete').focus();
@@ -322,14 +325,66 @@ form.addEventListener('submit', event => {
   $('review').scrollIntoView({ block: 'start', behavior: 'auto' });
 });
 $('edit').onclick = () => { if (pending) return; $('review').hidden = true; form.hidden = false; status.textContent = ''; step(0); controls.get('judge_name').inputs[0].focus(); };
+function lockSending(locked) {
+  pending = locked;
+  $('send').disabled = locked || isPreview;
+  $('edit').disabled = locked;
+  $('overwrite-request').disabled = locked;
+  $('overwrite-cancel').disabled = locked;
+  $('overwrite-confirm').disabled = locked || !overwriteChallenge;
+  $('overwrite-code').disabled = locked;
+}
 $('send').onclick = async () => {
   if (isPreview) { status.textContent = '表示確認用のため、回答は送信・保存されません。'; return; }
   if (pending || finished || !snapshot) return;
-  pending = true; $('send').disabled = true; $('edit').disabled = true; status.textContent = '送信しています……';
-  try { complete(await rpc('submit', snapshot)); }
+  lockSending(true); status.textContent = '送信しています……';
+  try {
+    const result = await rpc('submit', snapshot);
+    if (result.requiresOverwrite) {
+      overwriteVersion = result.version; overwriteChallenge = '';
+      $('overwrite-code').value = '';
+      $('overwrite-code-fields').hidden = true;
+      $('overwrite-confirm').hidden = true;
+      $('overwrite-request').textContent = '上書きして確認コードを送る';
+      $('overwrite-status').textContent = '';
+      status.textContent = '';
+      $('overwrite-dialog').showModal();
+    } else complete(result);
+  }
   catch (error) { status.textContent = error.message; }
-  finally { pending = false; $('send').disabled = false; $('edit').disabled = false; }
+  finally { lockSending(false); }
+  if ($('overwrite-dialog').open && !overwriteChallenge) $('overwrite-request').focus();
 };
+$('overwrite-cancel').onclick = () => {
+  if (pending) return;
+  overwriteChallenge = ''; $('overwrite-dialog').close(); $('send').focus();
+};
+$('overwrite-dialog').addEventListener('cancel', event => { if (pending) event.preventDefault(); else overwriteChallenge = ''; });
+$('overwrite-request').onclick = async () => {
+  if (pending || !snapshot || !overwriteVersion) return;
+  lockSending(true); overwriteChallenge = '';
+  $('overwrite-status').textContent = '確認コードを送信しています……';
+  try {
+    const result = await rpc('request-edit-code', { ...snapshot, expectedVersion: overwriteVersion });
+    overwriteChallenge = result.challengeId;
+    $('overwrite-status').textContent = result.message;
+    $('overwrite-code-fields').hidden = false;
+    $('overwrite-confirm').hidden = false;
+    $('overwrite-request').textContent = '確認コードを再送';
+  } catch (error) { $('overwrite-status').textContent = error.message; }
+  finally { lockSending(false); }
+  if (overwriteChallenge) $('overwrite-code').focus();
+};
+$('overwrite-code-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (pending || !snapshot || !overwriteChallenge) return;
+  const code = $('overwrite-code').value.trim();
+  if (!/^\d{6}$/.test(code)) { $('overwrite-status').textContent = 'メールに届いた6桁の確認コードを入力してください。'; $('overwrite-code').focus(); return; }
+  lockSending(true); $('overwrite-status').textContent = '登録内容を変更しています……';
+  try { complete(await rpc('submit', { ...snapshot, overwrite: true, expectedVersion: overwriteVersion, challengeId: overwriteChallenge, code })); }
+  catch (error) { $('overwrite-status').textContent = error.message; }
+  finally { lockSending(false); }
+});
 window.addEventListener('beforeunload', event => { if (!finished && controls.size && (pending || Object.values(values()).some(v => typeof v === 'string' && v))) { event.preventDefault(); event.returnValue = ''; } });
 function showEventDetails(details) {
   const labels = { event_date: '開催日', venue_name: '会場', venue_address: '会場住所', assembly_time: '集合予定時刻', event_end_time: '終了予定時刻', response_deadline: 'ご回答期限', organizer_name: '主催' };
