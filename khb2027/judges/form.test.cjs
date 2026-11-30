@@ -145,7 +145,8 @@ test('GAS separates save failure, mail failure, and receipt privacy', () => {
   const d = { ...base(), dietary_requirements: 'allergy-secret', accessibility_requirements: 'support-secret', additional_notes: 'note-secret' };
   const result = g.sandbox.judgeSubmit_(d);
   assert.equal(result.ok, true); assert.equal(result.mailSent, false); assert.equal(g.response().mail_status, 'failed');
-  for (const secret of ['allergy-secret', 'support-secret']) assert.equal(g.lastMail.body.includes(secret), false);
+  assert.ok(g.lastMail.body.includes('allergy-secret'));
+  assert.equal(g.lastMail.body.includes('support-secret'), false); // Removed fields remain excluded from accepted data.
   assert.ok(g.lastMail.body.includes('note-secret'));
   assert.equal(g.sandbox.judgeSubmit_(d).mailSent, false); assert.equal(g.mailCount, 1);
   const broken = gas(); broken.failSave();
@@ -154,11 +155,13 @@ test('GAS separates save failure, mail failure, and receipt privacy', () => {
 
 test('receipt follows the requested template, addresses and condition for host arrangements', () => {
   const g = gas();
-  const sentence = 'いただいた内容をもとに、ご紹介情報の準備と交通・宿泊等の調整を進めさせていただきます。手配内容の詳細は、改めてご案内いたします。';
   for (const transport of ['host', 'self', 'other']) for (const hotel of ['host', 'self', 'none', 'other']) {
     const mail = g.sandbox.judgeReceipt_({ ...base(), affiliation: '試験結社', additional_notes: '一般連絡', transport_arrangement: transport, accommodation_arrangement: hotel, stay_before: 'yes', stay_after: 'no', submitted_at: new Date() }, {});
-    assert.equal(mail.body.includes(sentence), transport === 'host' || hotel === 'host', transport + '/' + hotel);
-    for (const text of ['種別：審査員', 'お名前：試験 太郎', '所属・結社等：試験結社', 'プロフィール：試験用プロフィール', '内容を確認しました。', '一般連絡', 'フォーム送信日時：', '確認コード']) assert.ok(mail.body.includes(text), text);
+    const target = transport === 'host' ? (hotel === 'host' ? '交通手段・宿泊' : '交通手段') : (hotel === 'host' ? '宿泊' : '');
+    const arrangements = mail.body.split('\n\n').filter(p => p.includes('調整を進めさせていただきます'));
+    assert.equal(arrangements.length, target ? 1 : 0, transport + '/' + hotel);
+    if (target) assert.ok(arrangements[0].startsWith(target + 'については、'));
+    for (const text of ['種別：審査員', 'お名前：試験 太郎', '所属・結社等：試験結社', 'プロフィール：\n試験用プロフィール', '内容を確認しました。', '一般連絡', 'フォーム送信日時：', '同じメールアドレスでフォームを再送']) assert.ok(mail.body.includes(text), text);
     assert.ok(mail.subject.startsWith('【自動返信】試験 太郎様'));
     assert.equal(mail.options.from, 'klea.ex+autoreply@gmail.com');
     assert.equal(mail.options.cc, 'klea.ex+khb@gmail.com');
@@ -167,6 +170,19 @@ test('receipt follows the requested template, addresses and condition for host a
   assert.ok(g.sandbox.checkJudgeMailSender().includes('メールは送信していません'));
   g.sandbox.GmailApp.getAliases = () => [];
   assert.throws(() => g.sandbox.checkJudgeMailSender(), /送信元エイリアス/);
+});
+
+test('receipt includes all active answers, grouped by section, including meals and consultations', () => {
+  const g = gas();
+  const data = { ...base(), dietary_requirements: '卵のアレルギー', transport_arrangement: 'host', transport_notes: '交通の配慮事項', accommodation_arrangement: 'host', accommodation_notes: '宿泊の配慮事項', stay_before: 'yes', stay_after: 'no', private_itinerary: 'yes', private_itinerary_notes: '私用の旅程', additional_notes: 'そのほかの連絡', submitted_at: new Date() };
+  const mail = g.sandbox.judgeReceipt_(data, {});
+  for (const answer of ['卵のアレルギー', '交通の配慮事項', '宿泊の配慮事項', '私用の旅程', 'そのほかの連絡']) assert.ok(mail.body.includes(answer), answer);
+  assert.ok(mail.body.includes('（未記入）'));
+  for (const section of rules.sections) assert.ok(mail.body.includes('\n\n【' + section.title + '】'), section.title);
+  assert.equal(mail.body.includes('一部のご回答はメール本文には記載しておりません'), false);
+  const consultation = g.sandbox.judgeReceipt_({ ...data, transport_arrangement: 'other', accommodation_arrangement: 'other', transport_consultation: '交通の相談内容', accommodation_consultation: '宿泊の相談内容' }, {});
+  assert.ok(consultation.body.includes('交通の相談内容')); assert.ok(consultation.body.includes('宿泊の相談内容'));
+  assert.equal(consultation.body.includes('交通の配慮事項'), false); // Hidden branches are not answers to this submission.
 });
 test('closed and expired receptions reject new registrations', () => {
   const g = gas(); g.configRow('form_open')[1] = 'false';

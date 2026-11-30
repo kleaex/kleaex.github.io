@@ -203,27 +203,32 @@ function judgeArchive_(row) {
 function judgeReceipt_(saved, config, overwritten = false) {
   const eventName = String(config.event_name || '関西俳句バトル2027').replace(/[\r\n]/g, ' ');
   const subjectName = String(saved.judge_name).replace(/[\r\n]/g, ' ');
-  // Keep meal/support details out of email; include the requested general comments.
-  const excluded = new Set(['dietary_requirements', 'transport_notes', 'accommodation_notes', 'private_itinerary_notes', 'transport_consultation', 'accommodation_consultation']);
   const answers = JudgeForm.clean(saved, config);
-  const summary = ['種別：審査員'];
-  JudgeForm.all.forEach(field => {
-    if (excluded.has(field.name)) return;
-    const value = answers[field.name];
-    if (value === undefined || value === '' || (Array.isArray(value) && !value.length)) return;
-    summary.push(field.label + '：' + JudgeForm.display(field, value));
+  const summary = [];
+  JudgeForm.sections.forEach(section => {
+    const fields = section.fields.filter(field => Object.prototype.hasOwnProperty.call(answers, field.name));
+    if (!fields.length) return;
+    const lines = ['【' + section.title + '】'];
+    if (fields.some(field => field.name === 'judge_name')) lines.push('種別：審査員');
+    fields.forEach(field => {
+      const value = JudgeForm.display(field, answers[field.name]) || '（未記入）';
+      lines.push(field.label + '：' + (field.type === 'textarea' ? '\n' : '') + value);
+    });
+    if (fields.some(field => field.name === 'stay_after') && JudgeForm.nights(answers) > 0) lines.push('宿泊数：' + JudgeForm.nights(answers) + '泊');
+    summary.push(lines.join('\n'));
   });
-  if (JudgeForm.nights(answers) > 0) summary.push('宿泊数：' + JudgeForm.nights(answers) + '泊');
   const paragraphs = [
     saved.judge_name + '　様',
-    '「' + eventName + '」審査員登録フォームの' + (overwritten ? '変更を受け付けました。' : '送信、ありがとうございます。') + '\n以下の情報に誤りがないかご確認ください。誤りや変更がございましたら、同じメールアドレスでフォームを再送いただけます。登録済みの場合は、上書き確認とメールの確認コードの入力をお願いいたします。',
+    '「' + eventName + '」審査員登録フォームの' + (overwritten ? '変更を受け付けました。' : '送信、ありがとうございます。') + '\n以下の情報に誤りがないかご確認ください。誤りや変更がございましたら、同じメールアドレスでフォームを再送することで修正いただけます。',
     'また、内容に関するご質問やご予定の変更等がございましたら、年末年始期間中でも、できるだけ早くご連絡くださいますようお願いいたします。なお、昨年大会から連絡先が変更となっておりますので、ご留意ください。',
   ];
-  if (saved.transport_arrangement === 'host' || saved.accommodation_arrangement === 'host') paragraphs.push('いただいた内容をもとに、ご紹介情報の準備と交通・宿泊等の調整を進めさせていただきます。手配内容の詳細は、改めてご案内いたします。');
+  const arrangements = [];
+  if (saved.transport_arrangement === 'host') arrangements.push('交通手段');
+  if (saved.accommodation_arrangement === 'host') arrangements.push('宿泊');
+  if (arrangements.length) paragraphs.push(arrangements.join('・') + 'については、いただいた内容をもとに、調整を進めさせていただきます。手配内容の詳細は、改めてご案内いたします。');
   paragraphs.push(
     '「' + eventName + '」にご協力いただき、ありがとうございます。当日は、どうぞよろしくお願いいたします。',
-    '---フォーム回答内容---\n' + summary.join('\n'),
-    '※昼食に関する配慮事項など、一部のご回答はメール本文には記載しておりません。',
+    '---フォーム回答内容---\n\n' + summary.join('\n\n'),
     'フォーム送信日時：' + Utilities.formatDate(saved.updated_at || saved.submitted_at, 'Asia/Tokyo', 'yyyy/MM/dd HH:mm:ss') + '（日本時間）',
     '---\n関西文芸交流会・関西俳句バトル実行委員会\nklea.ex+khb@gmail.com'
   );
