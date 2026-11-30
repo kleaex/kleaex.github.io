@@ -100,7 +100,7 @@
 // END SHARED RULES
 
 // GAS 接続先。生成ファイルではなく、この値を編集してください。
-const JUDGE_GAS_URL = '';
+const JUDGE_GAS_URL = 'https://script.google.com/macros/s/AKfycbwbeXvvyWRTOumpWlcmF18qFjBK-SFwQ1QxluOLy0McOv5e5w3lIiPP606Lp2vjfEer-A/exec';
 
 const rules = window.JudgeForm;
 const $ = id => document.getElementById(id);
