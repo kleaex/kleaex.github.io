@@ -180,7 +180,8 @@ async function frontend({ submitFails = false, preview = false } = {}) {
     setAttribute(k, v) { this[k] = v; } removeAttribute(k) { delete this[k]; }
     replaceChildren(...items) { this.children = []; this.append(...items); }
     addEventListener(k, fn) { this.handlers[k] = fn; }
-    focus() { this.focused = true; }
+    focus(options) { this.focused = true; this.focusOptions = options; }
+    scrollIntoView(options) { this.scrollOptions = options; }
     remove() { if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1); }
     submit() {
       const data = Object.fromEntries(this.children.map(c => [c.name, c.value])); requests.push(data);
@@ -218,6 +219,8 @@ test('frontend builds sections in order and completes review/edit/submit without
   assert.equal(ui.ids.get('field-outbound_origin').hidden, true);
   ui.form.handlers.submit({ preventDefault() {} });
   assert.equal(ui.ids.get('review').hidden, false); assert.equal(ui.form.hidden, true);
+  assert.equal(ui.ids.get('review').scrollOptions.block, 'start');
+  assert.equal(ui.ids.get('review').focusOptions.preventScroll, true);
   ui.ids.get('edit').onclick(); assert.equal(ui.form.hidden, false);
   assert.equal(ui.ids.get('judge_name').value, base().judge_name);
   ui.form.handlers.submit({ preventDefault() {} });
@@ -286,6 +289,18 @@ test('main form opens without backend or token, supports branches and never send
   assert.equal(ui.ids.get('nights').textContent, 'ご希望の宿泊数：2泊');
   ui.fill({ stay_after: 'no' });
   assert.equal(ui.ids.get('nights').textContent, 'ご希望の宿泊数：1泊');
+  ui.fill({ stay_before: 'no' });
+  assert.equal(ui.ids.get('stay-error').hidden, false);
+  assert.ok(ui.ids.get('stay-error').textContent.includes('宿泊不要'));
+  assert.equal(ui.ids.get('stay_before-0')['aria-invalid'], 'true');
+  ui.fill({ stay_after: 'yes' });
+  assert.equal(ui.ids.get('stay-error').hidden, true);
+  assert.equal(ui.ids.get('stay_before-0')['aria-invalid'], undefined);
+  ui.fill({ stay_after: 'no' });
+  assert.equal(ui.ids.get('stay-error').hidden, false);
+  ui.fill({ accommodation_arrangement: 'none' });
+  assert.equal(ui.ids.get('stay-error').hidden, true);
+  ui.fill({ accommodation_arrangement: 'self', stay_before: 'yes' });
   for (const name of ['checkin_date', 'checkout_date', 'self_checkin_date', 'self_checkout_date', 'checkin_time', 'accessibility_requirements']) assert.equal(ui.ids.has('field-' + name), false, name);
   assert.equal(rules.all.find(f => f.name === 'judge_name').label, 'お名前');
   assert.ok(rules.all.find(f => f.name === 'private_itinerary').note.includes('旅費のお取り扱いについて事前にご相談'));

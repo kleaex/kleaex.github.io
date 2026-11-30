@@ -32,9 +32,9 @@
 .submitform .judge-field .choice:has(input:checked) { background: var(--form-soft); border-color: var(--deepaccent); }
 .judge-field textarea { min-height: 130px; }
 .judge-field .same-origin { margin-block: 12px; }
+.judge-field .copy-transport { margin-top: 8px; }
 #review h2, #review > p { margin-bottom: 16px; }
-.answer-list, #event-details { margin: 0; }
+.answer-list { margin: 0; }
 .answer-list dt { font-weight: 600; margin-top: 20px; }
-.answer-list dd, #event-details dd { margin: 4px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-#event-details dt { font-weight: 600; margin-top: 12px; }
+.answer-list dd { margin: 4px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 #errors ul { margin: 0; padding-left: 20px; }

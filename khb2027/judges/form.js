@@ -148,9 +148,22 @@ function update() {
   });
   $('same-origin-wrap').hidden = !(data.transport_arrangement === 'host');
   if ($('same-origin').checked && data.transport_arrangement === 'host') controls.get('return_destination').inputs[0].value = data.outbound_origin;
+  $('copy-outbound-transport').disabled = data.transport_arrangement !== 'host' || !data.outbound_transport.trim();
   const count = rules.nights(data);
   $('nights').hidden = !['host', 'self'].includes(data.accommodation_arrangement);
   $('nights').textContent = count > 0 ? `ご希望の宿泊数：${count}泊` : '';
+  const stayError = data.stay_before === 'no' && data.stay_after === 'no'
+    ? rules.validate(data, config).find(error => error.name === 'stay_before') : null;
+  $('stay-error').textContent = stayError ? stayError.message : '';
+  $('stay-error').hidden = !stayError;
+  ['stay_before', 'stay_after'].forEach(name => {
+    const field = rules.all.find(f => f.name === name);
+    const description = [field.note ? name + '-note' : '', stayError ? 'stay-error' : ''].filter(Boolean).join(' ');
+    controls.get(name).inputs.forEach(input => {
+      if (stayError) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+      if (description) input.setAttribute('aria-describedby', description); else input.removeAttribute('aria-describedby');
+    });
+  });
 }
 function build(prefill) {
   rules.sections.forEach((s, index) => {
@@ -209,7 +222,20 @@ function build(prefill) {
         const check = node('input'); check.type = 'checkbox'; check.id = 'same-origin';
         label.append(check, node('span', '往路の出発地と同じ')); wrap.append(label);
       }
-      if (f.name === 'stay_after') { const p = node('p', '', 'form-note'); p.id = 'nights'; p.setAttribute('aria-live', 'polite'); section.append(p); }
+      if (f.name === 'return_transport') {
+        const button = node('button', '往路と同じ', 'secondary-button copy-transport');
+        button.id = 'copy-outbound-transport'; button.type = 'button';
+        button.onclick = () => {
+          inputs[0].value = controls.get('outbound_transport').inputs[0].value;
+          update();
+          inputs[0].focus();
+        };
+        wrap.append(button);
+      }
+      if (f.name === 'stay_after') {
+        const error = node('p', '', 'field-warning'); error.id = 'stay-error'; error.hidden = true; error.setAttribute('role', 'alert'); wrap.append(error);
+        const p = node('p', '', 'form-note'); p.id = 'nights'; p.setAttribute('aria-live', 'polite'); section.append(p);
+      }
       if (f.name === 'terms_ack') {
         const p = node('p', '', 'form-note');
         const a = node('a', '開催要項・詳細要項（大会ページ）'); a.href = '../index.html#about'; a.target = '_blank'; a.rel = 'noopener';
@@ -246,7 +272,7 @@ function rpc(action, payload = {}) {
 }
 function complete(result) {
   finished = true;
-  form.hidden = true; $('review').hidden = true; $('intro').hidden = true; $('complete').hidden = false;
+  form.hidden = true; $('review').hidden = true; $('event-details').hidden = true; $('complete').hidden = false;
   $('mail-status').textContent = result.mailSent === false ? '登録は完了していますが、受付メールを送信できませんでした。再送せず、担当までご連絡ください。' : result.mailSent === true ? 'ご登録のメールアドレスへ受付メールを送信しました。' : '登録済みです。変更がある場合は、担当までご連絡ください。';
   status.textContent = ''; step(2); $('complete').focus();
 }
@@ -273,7 +299,9 @@ form.addEventListener('submit', event => {
     if (s.fields.some(f => f.name === 'stay_after') && rules.nights(snapshot) > 0) dl.append(node('dt', '宿泊数'), node('dd', rules.nights(snapshot) + '泊'));
     section.append(dl); $('review-content').append(section);
   });
-  form.hidden = true; $('review').hidden = false; status.textContent = ''; step(1); $('review').focus();
+  form.hidden = true; $('review').hidden = false; status.textContent = ''; step(1);
+  $('review').focus({ preventScroll: true });
+  $('review').scrollIntoView({ block: 'start', behavior: 'auto' });
 });
 $('edit').onclick = () => { if (pending) return; $('review').hidden = true; form.hidden = false; status.textContent = ''; step(0); controls.get('judge_name').inputs[0].focus(); };
 $('send').onclick = async () => {
@@ -285,12 +313,18 @@ $('send').onclick = async () => {
   finally { pending = false; $('send').disabled = false; $('edit').disabled = false; }
 };
 window.addEventListener('beforeunload', event => { if (!finished && controls.size && (pending || Object.values(values()).some(v => typeof v === 'string' && v))) { event.preventDefault(); event.returnValue = ''; } });
+function showEventDetails(details) {
+  const labels = { event_date: '開催日', venue_name: '会場', venue_address: '会場住所', assembly_time: '集合予定時刻', event_end_time: '終了予定時刻', response_deadline: 'ご回答期限', organizer_name: '主催' };
+  const line = Object.entries(labels).filter(([key]) => details[key]).map(([key, label]) => `${label}：${details[key]}`).join(' ／ ');
+  $('event-details').textContent = line;
+  $('event-details').hidden = !line;
+}
 async function init() {
   form.hidden = true;
   if (isPreview) {
     $('preview-notice').hidden = false;
     config = {};
-    $('event-details').append(node('dt', '開催日'), node('dd', '2027年1月11日（月・祝）'), node('dt', '会場'), node('dd', '京都市下京青少年活動センター'));
+    showEventDetails({ event_date: '2027年1月11日（月・祝）', venue_name: '京都市下京青少年活動センター' });
     build({});
     form.hidden = false;
     $('send').disabled = true;
@@ -301,8 +335,7 @@ async function init() {
   try {
     const result = await rpc('load');
     config = result.config;
-    const labels = { event_date: '開催日', venue_name: '会場', venue_address: '会場住所', assembly_time: '集合予定時刻', event_end_time: '終了予定時刻', response_deadline: 'ご回答期限', organizer_name: '主催' };
-    Object.entries(labels).forEach(([key, label]) => { if (config[key]) $('event-details').append(node('dt', label), node('dd', config[key])); });
+    showEventDetails(config);
     build({}); form.hidden = false; status.textContent = '';
   } catch (error) { status.textContent = error.message + ' 時間をおいてページを再読み込みしてください。'; }
 }
