@@ -4,11 +4,12 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const crypto = require('node:crypto');
 const path = require('node:path');
-const schema = fs.readFileSync(path.join(__dirname, 'schema.js'), 'utf8');
+const { sharedRules, buildOutputs } = require('./build.cjs');
+const schema = sharedRules();
 const server = fs.readFileSync(path.join(__dirname, 'gas/judges.gs'), 'utf8');
 const ctx = vm.createContext({}); vm.runInContext(schema, ctx);
 const rules = ctx.JudgeForm;
-const base = () => ({ judge_name: '試験 太郎', email: 'judge@example.com', affiliation: '', profile: '試験用プロフィール', phone: '090-1234-5678', transport_arrangement: 'self', transport_receipt_ack: true, accommodation_arrangement: 'none', private_itinerary: 'no', terms_ack: true, contact_ack: true });
+const base = () => ({ judge_name: '試験 太郎', email: 'judge@example.com', affiliation: '', profile: '試験用プロフィール', phone: '090-1234-5678', transport_arrangement: 'self', accommodation_arrangement: 'none', private_itinerary: 'no', terms_ack: true, contact_ack: true });
 test('basic registration accepts minimum answers; publishing fields follow name and email', () => {
   assert.equal(rules.validate(base()).length, 0);
   assert.equal(rules.all.slice(0, 4).map(f => f.name).join(','), 'judge_name,email,affiliation,profile');
@@ -30,9 +31,8 @@ test('three transport choices; host requires dates and places but transport pref
   Object.assign(d, { outbound_date: '2027-01-10', return_date: '2027-01-12', outbound_origin: '東京駅', return_destination: '東京駅', outbound_transport: 'のぞみ123号' });
   assert.equal(rules.validate(d).length, 0);
   for (const choice of ['partial', 'none']) assert.ok(rules.validate({ ...base(), transport_arrangement: choice }).length);
-  d.transport_arrangement = 'self'; d.transport_receipt_ack = true;
+  d.transport_arrangement = 'self';
   assert.equal(rules.validate(d).length, 0);
-  delete d.transport_receipt_ack; assert.ok(rules.validate(d).some(e => e.name === 'transport_receipt_ack'));
   for (const key of ['transport', 'accommodation']) {
     const other = { ...base(), [key + '_arrangement']: 'other' };
     assert.ok(rules.validate(other).some(e => e.name === key + '_consultation'));
@@ -40,10 +40,26 @@ test('three transport choices; host requires dates and places but transport pref
   }
 });
 test('dates, nights, lengths, unknown options and acknowledgement types are checked', () => {
-  const hotel = { ...base(), accommodation_arrangement: 'host', checkin_date: '2027-01-10', checkout_date: '2027-01-12', room_preference: 'non_smoking' };
+  const hotel = { ...base(), accommodation_arrangement: 'host', stay_before: 'yes', stay_after: 'yes', room_preference: 'non_smoking' };
   assert.equal(rules.validate(hotel).length, 0); assert.equal(rules.nights(hotel), 2);
-  for (const end of ['2027-01-10', '2027-01-09', '2027-02-30']) assert.ok(rules.validate({ ...hotel, checkout_date: end }).length);
-  for (const changes of [{ profile: 'a'.repeat(4001) }, { email: 'invalid' }, { transport_arrangement: 'forged' }, { terms_ack: 'true' }, { phone: 'abc' }, { accommodation_arrangement: 'self', self_checkin_date: '2027-01-11', self_checkout_date: '2027-01-10', accommodation_receipt_ack: true }]) assert.ok(rules.validate({ ...base(), ...changes }).length);
+  assert.equal(rules.nights({ ...hotel, stay_after: 'no' }), 1);
+  assert.equal(rules.nights({ ...hotel, accommodation_arrangement: 'none' }), 0);
+  for (const changes of [{ stay_before: '' }, { stay_after: '' }, { stay_before: 'no', stay_after: 'no' }, { stay_before: 'forged' }]) assert.ok(rules.validate({ ...hotel, ...changes }).length);
+  for (const changes of [{ profile: 'a'.repeat(4001) }, { email: 'invalid' }, { transport_arrangement: 'forged' }, { terms_ack: 'true' }, { phone: 'abc' }, { accommodation_arrangement: 'self', accommodation_receipt_ack: true }]) assert.ok(rules.validate({ ...base(), ...changes }).length);
+  for (const outbound_date of ['2027-02-30', 'invalid', '2027-01-12']) assert.ok(rules.validate({ ...base(), transport_arrangement: 'host', outbound_date, return_date: '2027-01-11', outbound_origin: '東京', return_destination: '東京' }).length);
+});
+
+test('GAS saves before/after stay answers, counts nights and drops obsolete dates', () => {
+  for (const arrangement of ['host', 'self']) {
+    const g = gas();
+    const d = { ...base(), accommodation_arrangement: arrangement, stay_before: 'no', stay_after: 'yes', room_preference: 'non_smoking', accommodation_receipt_ack: true, checkin_date: '2027-01-10', accessibility_requirements: 'obsolete' };
+    assert.equal(g.sandbox.judgeSubmit_(g.token, { ...d, stay_after: 'no' }).ok, false);
+    assert.equal(g.sandbox.judgeSubmit_(g.token, d).ok, true);
+    assert.equal(g.response().stay_before, 'no'); assert.equal(g.response().stay_after, 'yes');
+    assert.equal(g.response().accommodation_nights, '1');
+    assert.equal('checkin_date' in g.response(), false);
+    assert.equal('accessibility_requirements' in g.response(), false);
+  }
 });
 
 test('phone validation allows domestic and international formats and rejects malformed numbers', () => {
@@ -75,8 +91,8 @@ function gas() {
     MailApp: { sendEmail(mail) { assert.equal(locked, false); mailCount++; lastMail = mail; if (mailFail) throw Error('mail failure'); } },
     HtmlService: { XFrameOptionsMode: { ALLOWALL: 'all' }, createHtmlOutput(html) { lastHtml = html; return { setXFrameOptionsMode() { return this; } }; } },
   });
-  // Load in either order: top-level GAS initialization must not depend on file order.
-  vm.runInContext(server, sandbox); vm.runInContext(schema, sandbox);
+  // The generated deployment artifact includes the exact frontend rules.
+  vm.runInContext(server, sandbox);
   sandbox.setupJudgeRegistration();
   const configRow = key => tables.get('Config').find(r => r[0] === key);
   configRow('form_open')[1] = 'true';
@@ -127,7 +143,7 @@ test('GAS transport does not expose other responses or allow script injection', 
 
 // Run the real frontend controller against a small DOM harness and a simulated
 // HtmlService response. This checks the flow, not browser rendering or live GAS.
-async function frontend({ submitFails = false, preview = false } = {}) {
+async function frontend({ submitFails = false, preview = false, token = 'a'.repeat(64) } = {}) {
   const ids = new Map(), listeners = new Map(), requests = [];
   class Element {
     constructor(tag) { this.tagName = tag; this.children = []; this.value = ''; this.checked = false; this.hidden = false; this.handlers = {}; this.classList = { toggle() {} }; }
@@ -154,10 +170,10 @@ async function frontend({ submitFails = false, preview = false } = {}) {
   for (const id of ['intro', 'status', 'review', 'complete', 'review-content', 'mail-status', 'edit', 'send', 'event-details', 'preview-notice']) body.append(make('div', id));
   body.append(form);
   const win = { addEventListener(k, fn) { const set = listeners.get(k) || new Set(); set.add(fn); listeners.set(k, set); }, removeEventListener(k, fn) { listeners.get(k)?.delete(fn); } };
-  const document = { body, documentElement: { dataset: { preview: String(preview) } }, createElement: tag => make(tag), createTextNode: text => ({ textContent: text }), getElementById: id => ids.get(id) || null, querySelector: () => form, querySelectorAll: () => steps };
-  const c = vm.createContext({ window: win, document, crypto, URLSearchParams, setTimeout, clearTimeout, history: { replaceState() {} }, location: { hash: '#token=' + 'a'.repeat(64), pathname: '/khb2027/judges/', search: '', origin: 'http://localhost:8766' } });
+  const document = { body, createElement: tag => make(tag), createTextNode: text => ({ textContent: text }), getElementById: id => ids.get(id) || null, querySelector: () => form, querySelectorAll: () => steps };
+  const c = vm.createContext({ window: win, document, crypto, URLSearchParams, setTimeout, clearTimeout, history: { replaceState() {} }, location: { hash: token ? '#token=' + token : '', pathname: '/khb2027/judges/', search: '', origin: 'http://localhost:8766' } });
   vm.runInContext(schema, c); win.JudgeForm = c.JudgeForm;
-  const code = preview ? fs.readFileSync(path.join(__dirname, 'preview.html'), 'utf8').match(/<script>\n([\s\S]*?)\n<\/script>/)[1] : fs.readFileSync(path.join(__dirname, 'form.js'), 'utf8').replace("import { JUDGE_GAS_URL } from './config.js';", "const JUDGE_GAS_URL = 'https://script.google.com/test';");
+  const code = fs.readFileSync(path.join(__dirname, 'form.js'), 'utf8').replace(/const JUDGE_GAS_URL = '[^']*';/, preview ? "const JUDGE_GAS_URL = '';" : "const JUDGE_GAS_URL = 'https://script.google.com/test';");
   vm.runInContext(code, c); await new Promise(resolve => setImmediate(resolve));
   return { ids, form, requests, c, fill(d) {
     for (const [name, value] of Object.entries(d)) {
@@ -195,18 +211,18 @@ test('frontend keeps answers after save error and enables retry', async () => {
   ui.ids.get('edit').onclick(); assert.equal(ui.ids.get('profile').value, base().profile);
 });
 
-test('standalone preview runs without backend or modules, supports branches and never sends', async () => {
-  const html = fs.readFileSync(path.join(__dirname, 'preview.html'), 'utf8');
-  assert.ok(html.includes('data-preview="true"'));
-  assert.equal(/<script[^>]+src=|type="module"|<link[^>]+rel="stylesheet"|@import/.test(html), false);
-  const ui = await frontend({ preview: true });
+test('main form opens without backend or token, supports branches and never sends', async () => {
+  const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+  assert.ok(html.includes('<script src="form.js" defer></script>'));
+  assert.equal(html.includes('type="module"'), false);
+  const ui = await frontend({ preview: true, token: '' });
   assert.equal(ui.form.hidden, false); assert.equal(ui.ids.get('preview-notice').hidden, false);
   assert.equal(ui.requests.length, 0);
   ui.fill({ ...base(), transport_arrangement: 'host', accommodation_arrangement: 'host' });
-  for (const id of ['dietary_requirements', 'outbound_date', 'return_date', 'checkin_date']) assert.equal(ui.ids.get('field-' + id).hidden, false, id);
+  for (const id of ['dietary_requirements', 'outbound_date', 'return_date', 'stay_before', 'stay_after']) assert.equal(ui.ids.get('field-' + id).hidden, false, id);
   assert.equal(ui.ids.has('field-shuttle_preference'), false);
   assert.equal(ui.ids.get('affiliation').tagName, 'input');
-  assert.equal(ui.ids.get('phone').placeholder, '例）090-1234-5678');
+  assert.equal(ui.ids.get('phone').placeholder, '例）09012345678');
   const profileReference = ui.ids.get('profile-note').children.find(n => n.tagName === 'a');
   assert.equal(profileReference.href, 'https://ksluweb.github.io/khb2026/index.html#entry');
   assert.equal(profileReference.target, '_blank');
@@ -215,29 +231,52 @@ test('standalone preview runs without backend or modules, supports branches and 
   }
   assert.equal(vm.runInContext("controls.get('judge_name').necessity.textContent", ui.c), '*');
   assert.equal(vm.runInContext("controls.get('affiliation').necessity.hidden", ui.c), true);
-  assert.ok(rules.sections.find(s => s.title === '宿泊先の手配').note.includes('前泊・後泊各1泊'));
+  assert.ok(rules.sections.find(s => s.title === '宿泊先の手配').note.includes('遠方よりお越しの先生方で、宿泊が必要な場合'));
+  for (const name of ['transport_receipt_ack', 'accommodation_receipt_ack']) assert.equal(ui.ids.has('field-' + name), false, name);
+  assert.ok(rules.all.find(f => f.name === 'terms_ack').note.includes('旅費（交通費・宿泊費）のお渡しに関するご案内'));
+  assert.equal(rules.all.find(f => f.name === 'terms_ack').checkLabel, '内容を確認しました。');
   assert.equal(ui.ids.has('field-self_transport_methods'), false);
   for (const name of ['self_transport_origin', 'arrival_date', 'arrival_time', 'departure_date', 'departure_time']) assert.equal(ui.ids.has('field-' + name), false);
   assert.equal(rules.sections.some(s => s.title === '現地での滞在予定'), false);
-  for (const name of ['transport_receipt_ack', 'accommodation_receipt_ack']) assert.ok(rules.all.find(f => f.name === name).note.includes('領収書の宛名は「関西俳句バトル実行委員会」'));
-  assert.ok(rules.sections.find(s => s.title === '交通機関の手配').note.includes('差額をご本人にご負担'));
+  for (const name of ['transport_receipt_ack', 'accommodation_receipt_ack']) assert.equal(ui.ids.has('field-' + name), false);
+  const confirmation = rules.all.find(f => f.name === 'terms_ack');
+  assert.ok(confirmation.note.includes('旅費（交通費・宿泊費）のお渡しに関するご案内'));
+  assert.equal(confirmation.checkLabel, '内容を確認しました。');
+  assert.equal(confirmation.note.includes('承諾'), false);
   assert.equal(ui.ids.has('field-breakfast_preference'), false);
-  assert.ok(rules.sections.find(s => s.title === '交通機関の手配').note.includes('普通席相当でのご用意またはお支払い'));
-  const hostGuidance = ui.ids.get('field-checkin_date').children[0];
-  const selfGuidance = ui.ids.get('field-self_checkin_date').children[0];
+  assert.ok(rules.sections.find(s => s.title === '交通機関の手配').note.includes('普通席またはエコノミークラス相当でのお支払い'));
+  assert.ok(rules.all.find(f => f.name === 'transport_arrangement').options.find(o => o.value === 'self').label.includes('近隣にお住まいの場合を含む'));
+  const guidance = vm.runInContext("controls.get('accommodation_arrangement').guidance", ui.c);
+  const hostGuidance = guidance.find(g => g.value === 'host').wrap;
+  const selfGuidance = guidance.find(g => g.value === 'self').wrap;
   assert.equal(hostGuidance.children[0].textContent, '主催者による宿泊手配の場合');
   assert.ok(hostGuidance.children[2].textContent.includes('お一人様1室'));
-  assert.ok(selfGuidance.children[1].textContent.includes('15,000円（税込・宿泊税等を含む）'));
-  assert.ok(selfGuidance.children[2].textContent.includes('ご予約前'));
-  assert.ok(selfGuidance.children[3].textContent.includes('ご本人のご負担'));
-  assert.equal(ui.ids.get('field-self_checkin_date').hidden, true);
+  assert.ok(rules.sections.find(s => s.title === '宿泊先の手配').note.includes('20,000円（消費税・宿泊税等を含む）'));
+  assert.ok(selfGuidance.children[1].textContent.includes('ご予約前'));
+  assert.equal(selfGuidance.hidden, true);
   ui.fill({ accommodation_arrangement: 'self' });
-  assert.equal(ui.ids.get('field-self_checkin_date').hidden, false);
-  assert.equal(ui.ids.get('field-checkin_date').hidden, true);
+  assert.equal(selfGuidance.hidden, false);
+  assert.equal(hostGuidance.hidden, true);
+  ui.fill({ stay_before: 'yes', stay_after: 'yes' });
+  assert.equal(ui.ids.get('nights').textContent, 'ご希望の宿泊数：2泊');
+  ui.fill({ stay_after: 'no' });
+  assert.equal(ui.ids.get('nights').textContent, 'ご希望の宿泊数：1泊');
+  for (const name of ['checkin_date', 'checkout_date', 'self_checkin_date', 'self_checkout_date', 'checkin_time', 'accessibility_requirements']) assert.equal(ui.ids.has('field-' + name), false, name);
+  assert.equal(rules.all.find(f => f.name === 'judge_name').label, 'お名前');
+  assert.ok(rules.all.find(f => f.name === 'private_itinerary').note.includes('旅費のお取り扱いについて事前にご相談'));
   ui.form.handlers.submit({ preventDefault() {} }); assert.equal(ui.ids.get('errors').hidden, false);
   ui.fill(base()); ui.form.handlers.submit({ preventDefault() {} });
   assert.equal(ui.ids.get('review').hidden, false); assert.equal(ui.ids.get('send').disabled, true);
   await ui.ids.get('send').onclick(); assert.equal(ui.requests.length, 0);
   await assert.rejects(vm.runInContext("rpc('submit', {})", ui.c), /プレビューでは通信/);
   ui.ids.get('edit').onclick(); assert.equal(ui.form.hidden, false);
+});
+
+test('configured form still requires an invitation; single-file GAS artifact matches its sources', async () => {
+  const ui = await frontend({ token: '' });
+  assert.equal(ui.form.hidden, true);
+  assert.equal(ui.requests.length, 0);
+  assert.ok(ui.ids.get('status').textContent.includes('個別にご案内した登録用URL'));
+  assert.deepEqual(Object.keys(buildOutputs()), ['gas/judges.gs']);
+  for (const [name, expected] of Object.entries(buildOutputs())) assert.equal(fs.readFileSync(path.join(__dirname, name), 'utf8').replace(/\r\n/g, '\n'), expected, name + ' must be regenerated');
 });

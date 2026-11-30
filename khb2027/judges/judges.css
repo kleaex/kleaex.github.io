@@ -6,9 +6,30 @@
 .judge-field .form-note { white-space: pre-line; margin: 0 0 12px; }
 .judge-field .field-label { font-size: 1rem; }
 .field-necessity { margin-left: 6px; color: var(--black); font-size: 1rem; font-weight: 600; }
-.judge-field .choice { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 10px 12px; border: 1px solid var(--form-line); border-radius: 6px; margin-bottom: 8px; font-size: 1rem; font-weight: 400; cursor: pointer; }
-.choice input { flex: 0 0 18px; width: 18px; height: 18px; margin: .35em 0 0; accent-color: var(--black); }
-.choice:has(input:checked) { background: var(--form-soft); border-color: var(--deepaccent); }
+/* Override the shared form label rule; reserve a column for each native control. */
+.submitform .judge-field .choice {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 12px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--form-line);
+  border-radius: 6px;
+  margin-bottom: 8px;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.8;
+  cursor: pointer;
+}
+.submitform .judge-field .choice > input {
+  width: 18px;
+  height: 18px;
+  margin: calc((1.8em - 18px) / 2) 0 0;
+  accent-color: var(--black);
+}
+.submitform .judge-field .choice > span { min-width: 0; }
+.submitform .judge-field .choice:has(input:checked) { background: var(--form-soft); border-color: var(--deepaccent); }
 .judge-field textarea { min-height: 130px; }
 .judge-field .same-origin { margin-block: 12px; }
 #review h2, #review > p { margin-bottom: 16px; }

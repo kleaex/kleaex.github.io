@@ -13,18 +13,16 @@
   <header class="page-header"><div class="page-header-inner">
     <div class="header-top"><p class="event-name">関西俳句バトル 2027</p><a class="event-link" href="../index.html">大会ページへ</a></div>
     <h1>審査員登録フォーム</h1>
-    <p class="page-description">ご紹介情報と、交通・宿泊等のご希望をお聞かせください。</p>
+    <p class="page-description">このたびは、「関西俳句バトル2027」の審査員をお引き受けいただき、誠にありがとうございます。</p>
     <ol class="form-steps" aria-label="登録の手順">
       <li aria-current="step"><span class="step-number">1</span>情報入力</li>
       <li><span class="step-number">2</span>内容確認</li>
-      <li><span class="step-number">3</span>受付完了</li>
+      <li><span class="step-number">3</span>送信完了</li>
     </ol>
   </div></header>
   <main class="page-main">
-    <div id="preview-notice" class="notice" hidden><p><strong>表示確認用プレビュー</strong></p><p>バックエンド設定なしで、入力・質問の切り替え・回答内容の確認をお試しいただけます。回答の送信・保存、受付メールの送信は行いません。</p></div>
+    <div id="preview-notice" class="notice" hidden><p><strong>表示確認モード</strong></p><p>入力・質問の切り替え・回答内容の確認をお試しいただけます。回答の送信・保存、受付メールの送信は行いません。</p></div>
     <div id="intro" class="notice">
-      <p>このたびは、審査員をお引き受けいただき、誠にありがとうございます。審査員のご紹介および当日の運営、交通機関・宿泊先の手配にあたり、本フォームへのご回答をお願いいたします。</p>
-      <p>交通・宿泊につきましては、主催者側での手配、またはご自身での手配のいずれかをお選びいただけます。空き状況等により、ご希望に添えない場合がございます。あらかじめご了承ください。</p>
       <dl id="event-details"></dl>
     </div>
     <p id="status" class="form-status" role="status" aria-live="polite"></p>
@@ -32,29 +30,26 @@
     <form id="judge-form" class="submitform entryform" hidden>
       <p class="form-note">* は必須項目です。</p>
       <div id="questions"></div>
-      <section class="form-section"><h2>個人情報の取り扱い</h2>
-        <p>氏名、所属・結社等およびプロフィールは、Webサイト、パンフレットなどへの掲載および当日の審査員紹介に使用いたします。</p>
-        <p>その他のご回答は、本事業に係る交通・宿泊の手配、食事の調整、当日の運営、緊急時の連絡および会計処理等の目的で使用いたします。また、予約や食事の調整に必要な範囲で、交通機関、宿泊施設、食事提供事業者等に情報を提供する場合がございます。</p>
+      <section class="form-section"><h2>個人情報の取り扱いについて</h2>
+        <p>ご回答いただいたお名前、所属・結社等およびプロフィールは、Webサイト、パンフレット等への掲載ならびに当日の審査員紹介に使用させていただきます。</p>
+        <p>その他のご回答につきましては、本事業に係る交通・宿泊の手配、食事の調整、当日の運営、緊急時のご連絡、会計処理および助成金等に係る報告手続きのために使用いたします。</p>
+        <p>また、交通・宿泊の手配や食事の調整等に必要な範囲で、交通機関、宿泊施設、飲食事業者等に情報を提供する場合がございます。</p>
+        <p>お預かりした個人情報は、実行委員会にて適切に管理いたします。</p>
       </section>
       <div id="errors" class="form-status" role="alert" hidden></div>
       <div class="form-actions"><button class="submit" type="submit">回答内容を確認する</button></div>
     </form>
     <section id="review" tabindex="-1" hidden>
-      <h2>回答内容の確認</h2><p>内容をご確認のうえ、送信してください。</p>
+      <h2>回答内容の確認</h2><p>内容をご確認のうえ、ご送信ください。</p>
       <div id="review-content"></div>
       <div class="form-actions"><button id="edit" class="secondary-button" type="button">修正する</button><button id="send" class="submit" type="button">回答を送信する</button></div>
     </section>
     <section id="complete" class="completion" tabindex="-1" hidden>
       <h2>審査員登録を受け付けました</h2>
-      <p>ご回答いただき、誠にありがとうございます。いただいたご希望をもとに、交通・宿泊等の調整を進めさせていただきます。</p>
-      <p>手配内容の詳細および旅費等の精算方法につきましては、改めてご案内いたします。</p>
-      <p id="mail-status"></p>
-      <p>ご回答後に変更やご質問がございましたら、年末年始期間中でも、関西文芸交流会 関西俳句バトル担当（<a href="mailto:klea.ex+khb@gmail.com">klea.ex+khb@gmail.com</a>）までご連絡ください。昨年大会から連絡先が変更となっていますのでご注意ください。</p>
-      <p>当日お迎えできますことを楽しみにしております。</p>
+      <p>ご登録ありがとうございました。<span id="mail-status">入力いただいたメールアドレスに自動返信メールをお送りしましたので、ご確認ください。</span><br>通常、メールは1分以内に届きます。迷惑メールなどをご確認いただいたうえで、メールが届いていない場合は、お手数ですが関西文芸交流会 関西俳句バトル担当(<a href="mailto:klea.ex+khb@gmail.com">klea.ex+khb@gmail.com</a>)までご連絡ください。<br>また、内容に関するご質問がある場合、または変更がある場合は、年末年始期間中でも、上記メールアドレスまでご連絡くださいますようお願いします。<br>「関西俳句バトル2027」へのご協力、ありがとうございます。当日はどうぞよろしくお願いいたします。</p>
     </section>
   </main>
   <footer class="page-footer"><p>関西文芸交流会 関西俳句バトル担当</p><p><a href="mailto:klea.ex+khb@gmail.com">klea.ex+khb@gmail.com</a></p></footer>
-  <script src="schema.js"></script>
-  <script type="module" src="form.js"></script>
+  <script src="form.js" defer></script>
 </body>
 </html>
