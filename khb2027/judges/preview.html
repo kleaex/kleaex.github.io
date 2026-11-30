@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ja" data-preview="true">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>【プレビュー】関西俳句バトル2027 審査員登録フォーム</title>
+<style>
+/*COLORS================================================ */
+:root {
+    --grey: #333;
+    --white: #fff;
+    --black: #111;
+    --accent: #7fffb9;
+    --deepaccent: #00e074;
+    --pastelaccent: #bfffd0;
+}
+
+/* Latin glyphs use CMU Serif; Japanese glyphs fall through to Hiragino. */
+@font-face {
+  font-family: "KHB CMU Serif";
+  src: url("../../assets/fonts/CMUSerif-Roman.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-007F, U+00A0-024F;
+}
+@font-face {
+  font-family: "KHB CMU Serif";
+  src: url("../../assets/fonts/CMUSerif-Bold.ttf") format("truetype");
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-007F, U+00A0-024F;
+}
+:root {
+  --form-width: 880px;
+  --form-line: rgba(17, 17, 17, .16);
+  --form-soft: rgba(191, 255, 208, .18);
+  --form-muted: #555;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--white);
+  color: var(--grey);
+  font-family: "KHB CMU Serif", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "ヒラギノ角ゴ ProN", "Yu Gothic", Meiryo, sans-serif;
+  font-size: 16px;
+  line-height: 1.8;
+  -webkit-text-size-adjust: 100%;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: inherit; text-underline-offset: .22em; }
+a:hover { text-decoration-thickness: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.75rem, 4vw, 2.4rem); line-height: 1.45; letter-spacing: .04em; color: var(--black); }
+h2 { font-size: 1.25rem; line-height: 1.6; color: var(--black); }
+h3 { font-size: 1.05rem; color: var(--black); }
+.page-header { background: var(--form-soft); border-top: 5px solid var(--accent); border-bottom: 1px solid var(--form-line); }
+.page-header-inner, .page-main, .page-footer { width: min(var(--form-width), calc(100% - 48px)); margin-inline: auto; }
+.page-header-inner { padding-block: 24px 32px; }
+.header-top { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; margin-bottom: 28px; }
+.event-name { font-size: .92rem; font-weight: 600; letter-spacing: .06em; }
+.event-link { font-size: .85rem; flex-shrink: 0; }
+.page-description { margin-top: 12px; color: var(--form-muted); font-size: .94rem; }
+.form-steps { display: flex; gap: 24px; list-style: none; margin: 24px 0 0; padding: 0; color: var(--form-muted); font-size: .86rem; }
+.form-steps li { display: flex; align-items: center; gap: 8px; }
+/* Keep the text line box inside the circle so grid can center it. */
+.step-number { display: inline-grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; border: 1px solid var(--form-line); border-radius: 50%; background: var(--white); font-size: 1rem; line-height: 1; }
+.form-steps [aria-current="step"] { color: var(--black); font-weight: 600; }
+.form-steps [aria-current="step"] .step-number, .form-steps .is-complete .step-number { background: var(--accent); border-color: transparent; }
+.page-main { padding-block: 40px 64px; }
+.form-section { padding-block: 32px; border-bottom: 1px solid var(--form-line); min-width: 0; }
+.submitform > .form-section:first-of-type { padding-top: 0; }
+.section-heading { display: flex; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+.section-number { color: var(--form-muted); font-size: 1.2rem; }
+.form-section > h3, .form-section > h2 { margin-bottom: 18px; }
+.form-section > p, .form-section > div > p { margin-block: 16px; }
+.field-label, .submitform label:not(.checkbox-field label) { display: block; margin-bottom: 8px; font-size: .92rem; font-weight: 600; }
+.haiku, .name, .submitform select, .submitform textarea {
+  width: 100%; min-width: 0; min-height: 48px; padding: 11px 14px;
+  border: 1px solid var(--form-line); border-radius: 6px; background: var(--white); line-height: 1.6;
+}
+input::placeholder, textarea::placeholder { color: #717171; opacity: 1; }
+.submitform textarea { resize: vertical; }
+.submitform select { padding-right: 30px; }
+.haiku:focus, .name:focus, .submitform select:focus, .submitform textarea:focus { border-color: var(--black); background: var(--form-soft); }
+:focus-visible { outline: 2px solid var(--black); outline-offset: 3px; }
+.field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-block: 20px; }
+.form-note, .field-hint { color: var(--form-muted); font-size: .87rem; line-height: 1.85; }
+.field-hint { margin-top: 8px; }
+.notice { padding: 18px 20px; border-left: 3px solid var(--deepaccent); background: var(--form-soft); font-size: .9rem; }
+.notice p + p { margin-top: 10px; }
+.form-status { margin-block: 16px; padding: 12px 16px; border: 1px solid var(--form-line); border-radius: 6px; background: var(--form-soft); font-size: .88rem; overflow-wrap: anywhere; }
+.form-status:empty { display: none; }
+.checkbox-field { display: flex; align-items: flex-start; gap: 12px; }
+.checkbox-field input { width: 18px; height: 18px; flex-shrink: 0; margin: .35em 0 0; accent-color: var(--black); }
+.checkbox-field label { font-size: .9rem; cursor: pointer; }
+.submit, .secondary-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  appearance: none; min-height: 48px; padding: 12px 24px; border: 1px solid var(--black); border-radius: 6px;
+  background: var(--black); color: var(--white); font-weight: 600; line-height: 1.5; cursor: pointer; text-decoration: none;
+  transition: background-color .15s ease;
+}
+.submit:hover { background: var(--grey); }
+.secondary-button { background: var(--white); color: var(--black); font-size: .9rem; }
+.secondary-button:hover { background: var(--form-soft); }
+.submit:disabled, .secondary-button:disabled { opacity: .45; cursor: not-allowed; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.form-actions .submit { min-width: 220px; }
+.page-footer { border-top: 1px solid var(--form-line); padding-block: 24px 32px; color: var(--form-muted); font-size: .8rem; }
+.page-footer p + p { margin-top: 4px; }
+.honeypot { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.completion { max-width: 680px; margin-inline: auto; padding-block: 16px; }
+.completion-heading { display: flex; align-items: center; gap: 16px; margin-inline-start: -16px; margin-bottom: 16px; }
+.completion-mark { display: grid; place-items: center; flex: 0 0 56px; width: 56px; height: 56px; background: var(--accent); border-radius: 50%; color: var(--black); }
+.completion-mark svg { width: 26px; height: 26px; }
+.completion h2 { min-width: 0; font-size: clamp(1.4rem, 4vw, 1.8rem); }
+.completion > p { margin-block: 16px; }
+.completion-next { border-top: 1px solid var(--form-line); margin-top: 28px; padding-top: 24px; }
+.completion-next h3 { margin-bottom: 10px; }
+.completion-next p + p { margin-top: 12px; }
+.completion a:not(.submit):not(.secondary-button) { overflow-wrap: anywhere; }
+dialog { max-width: min(460px, calc(100% - 32px)); padding: 28px; border: 1px solid var(--form-line); border-radius: 12px; background: var(--white); color: var(--grey); }
+dialog::backdrop { background: rgba(17, 17, 17, .4); }
+dialog h3 { margin-bottom: 12px; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+@media (min-width: 840px) {
+  /* Align the center of the 56px icon with the body's left edge. */
+  .completion-heading { margin-inline-start: -28px; }
+}
+@media (max-width: 600px) {
+  .page-header-inner, .page-main, .page-footer { width: calc(100% - 32px); }
+  .page-header-inner { padding-block: 18px 24px; }
+  .header-top { align-items: flex-start; gap: 12px; margin-bottom: 24px; }
+  .event-name { font-size: .82rem; }
+  .event-link { font-size: .78rem; }
+  .form-steps { gap: 16px; font-size: .8rem; }
+  .form-steps li { gap: 6px; }
+  .page-main { padding-block: 28px 44px; }
+  .form-section { padding-block: 28px; }
+  .field-grid { grid-template-columns: 1fr; gap: 16px; }
+  .completion-heading { margin-inline-start: -8px; }
+  .form-actions > .submit, .completion .form-actions > a { width: 100%; min-width: 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+#submission-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.entryform > .form-section:last-of-type,
+#haiku-form .form-section { border-bottom: 0; }
+#email-auth > p, #email-code-fields > p { margin-block: 14px; }
+#email-code { max-width: 240px; letter-spacing: .12em; }
+.introduction-field { margin-block: 16px; }
+.entry-field { margin-block: 24px; }
+.entryform .entry-field > .form-note { margin: 0 0 12px; }
+.counted-textarea { position: relative; }
+.counted-textarea textarea { display: block; padding-bottom: 42px; }
+.character-count { position: absolute; right: 24px; bottom: 10px; color: var(--form-muted); font-size: .8rem; line-height: 1.5; font-variant-numeric: tabular-nums; pointer-events: none; }
+.field-warning { color: #9b310d; font-size: .88rem; }
+.school-field { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; align-items: center; }
+.school-field .field-label { grid-column: 1 / -1; }
+.member-section { margin: 20px 0; padding: 18px; border: 1px solid var(--form-line); border-radius: 8px; }
+.member-section legend { padding-inline: 8px; font-size: .92rem; font-weight: 600; }
+.member-inputs { display: flex; flex-wrap: wrap; gap: 16px; }
+.member-field { flex: 1 1 150px; min-width: 0; }
+.poem-fields { display: grid; gap: 20px; margin-top: 24px; }
+.poem-row { padding-top: 20px; border-top: 1px solid var(--form-line); }
+.poem-row:first-child { padding-top: 0; border-top: 0; }
+.poem-row .field-grid { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); margin: 0; gap: 16px; }
+@media (min-width: 601px) {
+  /* Half the original height, including padding and borders. */
+  .entryform #introduction { height: calc(4lh + 27.5px); }
+  .entryform #specialNote { height: calc(2.5lh + 12px); }
+}
+@media (max-width: 600px) {
+  .poem-row .field-grid { grid-template-columns: 1fr; gap: 12px; }
+  .member-inputs { flex-direction: column; }
+  .member-field { flex-basis: auto; }
+}
+
+.notice { margin-bottom: 28px; }
+.judge-field { border: 0; padding: 0; margin: 28px 0; min-width: 0; }
+.judge-field legend { padding: 0; }
+.judge-guidance h3 { margin-bottom: 12px; }
+.form-section > .form-note { white-space: pre-line; }
+.judge-field .form-note { white-space: pre-line; margin: 0 0 12px; }
+.judge-field .field-label { font-size: 1rem; }
+.field-necessity { margin-left: 6px; color: var(--black); font-size: 1rem; font-weight: 600; }
+.judge-field .choice { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 10px 12px; border: 1px solid var(--form-line); border-radius: 6px; margin-bottom: 8px; font-size: 1rem; font-weight: 400; cursor: pointer; }
+.choice input { flex: 0 0 18px; width: 18px; height: 18px; margin: .35em 0 0; accent-color: var(--black); }
+.choice:has(input:checked) { background: var(--form-soft); border-color: var(--deepaccent); }
+.judge-field textarea { min-height: 130px; }
+.judge-field .same-origin { margin-block: 12px; }
+#review h2, #review > p { margin-bottom: 16px; }
+.answer-list, #event-details { margin: 0; }
+.answer-list dt { font-weight: 600; margin-top: 20px; }
+.answer-list dd, #event-details dd { margin: 4px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#event-details dt { font-weight: 600; margin-top: 12px; }
+#errors ul { margin: 0; padding-left: 20px; }
+
+</style>
+</head>
+<body>
+  <header class="page-header"><div class="page-header-inner">
+    <div class="header-top"><p class="event-name">関西俳句バトル 2027</p><a class="event-link" href="../index.html">大会ページへ</a></div>
+    <h1>審査員登録フォーム</h1>
+    <p class="page-description">ご紹介情報と、交通・宿泊等のご希望をお聞かせください。</p>
+    <ol class="form-steps" aria-label="登録の手順">
+      <li aria-current="step"><span class="step-number">1</span>情報入力</li>
+      <li><span class="step-number">2</span>内容確認</li>
+      <li><span class="step-number">3</span>受付完了</li>
+    </ol>
+  </div></header>
+  <main class="page-main">
+    <div id="preview-notice" class="notice" hidden><p><strong>表示確認用プレビュー</strong></p><p>バックエンド設定なしで、入力・質問の切り替え・回答内容の確認をお試しいただけます。回答の送信・保存、受付メールの送信は行いません。</p></div>
+    <div id="intro" class="notice">
+      <p>このたびは、審査員をお引き受けいただき、誠にありがとうございます。審査員のご紹介および当日の運営、交通機関・宿泊先の手配にあたり、本フォームへのご回答をお願いいたします。</p>
+      <p>交通・宿泊につきましては、主催者側での手配、またはご自身での手配のいずれかをお選びいただけます。空き状況等により、ご希望に添えない場合がございます。あらかじめご了承ください。</p>
+      <dl id="event-details"></dl>
+    </div>
+    <p id="status" class="form-status" role="status" aria-live="polite"></p>
+    <noscript><p class="notice">このフォームをご利用いただくにはJavaScriptを有効にしてください。</p></noscript>
+    <form id="judge-form" class="submitform entryform" hidden>
+      <p class="form-note">* は必須項目です。</p>
+      <div id="questions"></div>
+      <section class="form-section"><h2>個人情報の取り扱い</h2>
+        <p>氏名、所属・結社等およびプロフィールは、Webサイト、パンフレットなどへの掲載および当日の審査員紹介に使用いたします。</p>
+        <p>その他のご回答は、本事業に係る交通・宿泊の手配、食事の調整、当日の運営、緊急時の連絡および会計処理等の目的で使用いたします。また、予約や食事の調整に必要な範囲で、交通機関、宿泊施設、食事提供事業者等に情報を提供する場合がございます。</p>
+      </section>
+      <div id="errors" class="form-status" role="alert" hidden></div>
+      <div class="form-actions"><button class="submit" type="submit">回答内容を確認する</button></div>
+    </form>
+    <section id="review" tabindex="-1" hidden>
+      <h2>回答内容の確認</h2><p>内容をご確認のうえ、送信してください。</p>
+      <div id="review-content"></div>
+      <div class="form-actions"><button id="edit" class="secondary-button" type="button">修正する</button><button id="send" class="submit" type="button">回答を送信する</button></div>
+    </section>
+    <section id="complete" class="completion" tabindex="-1" hidden>
+      <h2>審査員登録を受け付けました</h2>
+      <p>ご回答いただき、誠にありがとうございます。いただいたご希望をもとに、交通・宿泊等の調整を進めさせていただきます。</p>
+      <p>手配内容の詳細および旅費等の精算方法につきましては、改めてご案内いたします。</p>
+      <p id="mail-status"></p>
+      <p>ご回答後に変更やご質問がございましたら、年末年始期間中でも、関西文芸交流会 関西俳句バトル担当（<a href="mailto:klea.ex+khb@gmail.com">klea.ex+khb@gmail.com</a>）までご連絡ください。昨年大会から連絡先が変更となっていますのでご注意ください。</p>
+      <p>当日お迎えできますことを楽しみにしております。</p>
+    </section>
+  </main>
+  <footer class="page-footer"><p>関西文芸交流会 関西俳句バトル担当</p><p><a href="mailto:klea.ex+khb@gmail.com">klea.ex+khb@gmail.com</a></p></footer>
+<script>
+/* Browser / Google Apps Script shared form rules. Copy unchanged to GAS as schema.gs. */
+(function (root) {
+  'use strict';
+  const opt = (...pairs) => pairs.map(([value, label]) => ({ value, label }));
+  const arrangement = opt(['host', '主催者による手配を希望する'], ['self', '自身で手配する']);
+  const any = ['any', '特に希望なし'];
+  const host = d => d.transport_arrangement === 'host';
+  const self = d => d.transport_arrangement === 'self';
+  const sections = [];
+  let fields;
+  function section(title, note = '') { fields = []; sections.push({ title, note, fields }); }
+  function field(name, label, type = 'text', required = false, extras = {}) {
+    fields.push({ name, label, type, required, max: type === 'textarea' ? 4000 : 200, ...extras });
+  }
+  section('基本情報');
+  field('judge_name', '氏名', 'text', true, { autocomplete: 'name', max: 100 });
+  field('email', 'メールアドレス', 'email', true, { autocomplete: 'email', max: 254 });
+  field('affiliation', '所属・結社等', 'text', false, { note: 'Webサイト、パンフレットなどに掲載させていただくほか、当日の審査員紹介でも併せて紹介いたします。', placeholder: '例）「★★」代表、「〇〇」主宰、「××」同人、「■■」所属' });
+  field('profile', 'プロフィール', 'textarea', true, { note: 'Webサイト、パンフレットなどに掲載させていただくプロフィールをお願いいたします。\nなお、プロフィールは、当方で誤字脱字の訂正など、当方で最低限の校正を行う場合がありますので予めご了承ください。', reference: { label: '昨年大会の審査員紹介（プロフィールの参考）', url: 'https://ksluweb.github.io/khb2026/index.html#entry' } });
+  field('phone', '当日ご連絡可能な電話番号', 'tel', true, { autocomplete: 'tel', placeholder: '例）090-1234-5678', note: '交通機関の遅延や当日の緊急連絡等に使用させていただきます。ハイフンあり・なしのいずれでも入力できます。', max: 40 });
+  section('昼食について');
+  field('dietary_requirements', '昼食に関するご希望・配慮事項', 'textarea', false, { note: '食物アレルギーや宗教上の理由など、食べられないものや苦手なものがおありの場合はご記入ください。' });
+  section('交通機関の手配', 'なお、誠に恐縮ではございますが、当団体の予算上の都合によりまして、新幹線および飛行機等につきましては、普通席相当でのご用意またはお支払いとさせていただきたく存じます。なにとぞご容赦くださいますよう、お願い申し上げます。\n\nグリーン車・ビジネスクラス等、普通席相当を超える座席をご希望の場合は、差額をご本人にご負担いただくことでご利用いただけます。ご予約・手配前に事務局までご相談ください。');
+  field('transport_arrangement', '交通機関の手配について、ご希望をお聞かせください。', 'radio', true, { options: opt(['host', '主催者による手配'], ['self', 'ご自身で手配'], ['other', 'その他']) });
+  ['outbound', 'return'].forEach(side => {
+    const title = side === 'outbound' ? '往路' : '復路';
+    const when = host;
+    field(side + '_date', title + 'の出発日', 'date', true, { when });
+    field(side === 'outbound' ? 'outbound_origin' : 'return_destination', title + (side === 'outbound' ? 'の出発地（駅・空港等）' : 'の目的地（駅・空港等）'), 'text', true, { when, placeholder: '〇〇駅、〇〇空港など' });
+    field(side + '_transport', title + 'の希望交通手段', 'text', false, { when, placeholder: '例）新幹線（のぞみ〇号）、航空機（〇〇航空〇便）など' });
+    field(side + '_time_preference', title + 'の希望出発・到着時間', 'textarea', false, { when, placeholder: side === 'outbound' ? '午前10時以降に出発、午後5時までに現地到着を希望' : '審査終了後に出発、午後9時までに帰着を希望' });
+  });
+  field('seat_preference', '座席のご希望', 'radio', false, { when: host, options: opt(['window', '窓側'], ['aisle', '通路側'], any), note: 'ご希望の旅程をもとに旅程案を作成し、ご確認いただいたうえで手配を進めます。空席状況等により、ご希望に添えない場合がございます。' });
+  field('transport_notes', 'その他、交通機関の手配に関するご希望', 'textarea', false, { when: host, note: '乗り換え回数、航空会社、利用空港、お荷物、私用を兼ねた旅程など、手配にあたり留意すべき事項がございましたら、ご記入ください。航空券の手配に必要な情報は、後日個別に確認させていただく場合がございます。' });
+  field('transport_receipt_ack', '交通費の領収書等の提出について', 'check', true, { when: self, checkLabel: '領収書等の提出が必要であることを確認しました。', note: '会計処理および助成金等に係る報告手続きのため、領収書等のご提出をお願いいたします。領収書の宛名は「関西俳句バトル実行委員会」としてください。航空機をご利用の場合は、搭乗証明書や搭乗券、旅程・運賃明細等も必要となる場合がありますので併せて保管してください。\n\n公共交通機関の利用を原則としております。自家用車・タクシーのご利用や私用を兼ねた旅程等は、事前にご相談ください。精算方法・必要書類の詳細は別途ご案内いたします。' });
+  field('transport_consultation', '交通機関の手配に関するご希望・ご相談事項', 'textarea', true, { when: d => d.transport_arrangement === 'other' });
+  section('宿泊先の手配', '遠方からお越しで宿泊が必要な場合は、ご希望をお聞かせください。宿泊は、原則として前泊・後泊各1泊といたします。');
+  field('accommodation_arrangement', '宿泊先の手配について、ご希望をお聞かせください。', 'radio', true, { options: arrangement.concat(opt(['none', '宿泊不要'], ['other', 'その他・相談したい'])) });
+  const hotelHost = d => d.accommodation_arrangement === 'host';
+  const hotelSelf = d => d.accommodation_arrangement === 'self';
+  field('checkin_date', 'チェックイン希望日', 'date', true, { when: hotelHost, guidance: { title: '主催者による宿泊手配の場合', paragraphs: ['宿泊先につきましては、会場へのアクセスやご滞在時の利便性等を考慮し、主催者側にて選定・手配いたします。', '客室は原則としてお一人様1室でのご用意となります。'] } });
+  field('checkout_date', 'チェックアウト希望日', 'date', true, { when: hotelHost });
+  field('checkin_time', 'チェックイン予定時刻', 'time', false, { when: hotelHost });
+  field('room_preference', '客室のご希望', 'radio', true, { when: hotelHost, options: opt(['non_smoking', '禁煙室'], ['smoking', '喫煙室'], any) });
+  field('accommodation_notes', '宿泊施設に関するその他のご希望', 'textarea', false, { when: hotelHost, note: '宿泊施設や客室設備等に関するご希望がございましたら、以下の欄にご記入ください。なお、空室状況や予算等により、ご希望に添えない場合がございますので、あらかじめご了承ください。' });
+  field('self_checkin_date', 'チェックイン予定日', 'date', false, { when: hotelSelf, guidance: { title: 'ご自身で宿泊先を手配される場合', paragraphs: ['宿泊費につきましては、1名1泊あたり15,000円（税込・宿泊税等を含む）を上限として、実費をお支払いいたします。', '上限額を超える宿泊施設をご利用予定の場合は、ご予約前に事務局までご相談ください。', 'なお、私用による延泊や宿泊に付随する個人的なサービス等の費用は、ご本人のご負担となります。'] } });
+  field('self_checkout_date', 'チェックアウト予定日', 'date', false, { when: hotelSelf });
+  field('self_hotel_name', '宿泊予定施設名', 'text', false, { when: hotelSelf, note: 'すでにお決まりの場合のみ、ご記入ください。' });
+  field('accommodation_receipt_ack', '宿泊費の領収書等の提出について', 'check', true, { when: hotelSelf, checkLabel: '領収書等の提出が必要であることを確認しました。', note: '会計処理および助成金等に係る報告手続きのため、宿泊費の領収書等のご提出をお願いいたします。領収書の宛名は「関西俳句バトル実行委員会」としてください。私用による延泊等は事前にご相談ください。精算方法・必要書類の詳細は別途ご案内いたします。' });
+  field('accommodation_consultation', '宿泊先の手配に関するご希望・ご相談事項', 'textarea', true, { when: d => d.accommodation_arrangement === 'other' });
+  section('その他のご希望');
+  field('private_itinerary', '私用を兼ねた旅程について', 'radio', true, { options: opt(['no', '特になし'], ['yes', '私用を兼ねた旅程・延泊等を希望する'], ['undecided', '未定']), note: '事業に直接関係しない交通費・宿泊費等につきましては、ご本人のご負担となる場合がございます。' });
+  field('private_itinerary_notes', '私用を兼ねた旅程の詳細', 'textarea', true, { when: d => d.private_itinerary === 'yes', note: 'ご希望の日程や旅程等について、お聞かせください。' });
+  field('accessibility_requirements', '移動・滞在に関する配慮事項', 'textarea', false, { note: '移動やご滞在にあたり、必要なサポートや配慮すべき事項がございましたら、ご記入ください。' });
+  field('additional_notes', 'コメント・特記事項', 'textarea', false, { note: 'その他、ご不明点やご要望、ご連絡事項がございましたら、自由にご記入ください。' });
+  section('要項・ご連絡の確認');
+  field('terms_ack', '要項確認', 'check', true, { checkLabel: '確認し、承諾します', note: '開催要項、詳細要項および、審査員の先生方にご案内している文書の内容を確認し、記載の事項についてご承諾ください。' });
+  field('contact_ack', 'ご連絡について', 'check', true, { checkLabel: '確認しました', note: '内容に関するご質問がある場合、または変更がある場合は、年末年始期間中でも、関西文芸交流会 関西俳句バトル担当(klea.ex+khb@gmail.com)にご連絡くださいますよう、お願いいたします。なお、昨年大会から連絡先が変更となっていますのでご注意ください。' });
+  const all = sections.flatMap(s => s.fields);
+  const visible = (f, d, c = {}) => !f.when || f.when(d, c);
+  const required = (f, d) => typeof f.required === 'function' ? f.required(d) : f.required;
+  function clean(input, config = {}) {
+    const normalized = {};
+    all.forEach(f => {
+      const v = input[f.name];
+      normalized[f.name] = f.type === 'multi' ? (Array.isArray(v) ? [...new Set(v.map(String))] : []) : f.type === 'check' ? v === true : typeof v === 'string' ? v.trim().replace(/\r\n?/g, '\n') : '';
+    });
+    return Object.fromEntries(all.filter(f => visible(f, normalized, config)).map(f => [f.name, normalized[f.name]]));
+  }
+  function validDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s; }
+  function nights(d) { return validDate(d.checkin_date) && validDate(d.checkout_date) ? Math.round((Date.parse(d.checkout_date) - Date.parse(d.checkin_date)) / 86400000) : 0; }
+  function validate(input, config = {}) {
+    const d = clean(input, config), errors = [];
+    all.filter(f => visible(f, d, config)).forEach(f => {
+      const v = d[f.name];
+      const fail = message => errors.push({ name: f.name, message: f.label + '：' + message });
+      if (required(f, d) && (!v || (Array.isArray(v) && !v.length))) { fail('入力・選択してください。'); return; }
+      if (!v || (Array.isArray(v) && !v.length)) return;
+      if (typeof v === 'string' && v.length > f.max) fail(f.max + '文字以内で入力してください。');
+      if (f.options && (Array.isArray(v) ? v : [v]).some(x => !f.options.some(o => o.value === x))) fail('選択肢を確認してください。');
+      if (f.type === 'email' && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v)) fail('メールアドレスを確認してください。');
+      if (f.type === 'tel') {
+        const digits = v.normalize('NFKC').replace(/[\s()‐‑‒–—―−ー-]/g, '');
+        if (!/^0\d{9,10}$/.test(digits) && !/^\+[1-9]\d{7,14}$/.test(digits)) fail('電話番号を確認してください。例：090-1234-5678（海外の番号は国番号を含めて + から入力してください）。');
+      }
+      if (f.type === 'date' && !validDate(v)) fail('日付を確認してください。');
+      if (f.type === 'time' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) fail('時刻を確認してください。');
+    });
+    [['outbound_date', 'return_date', false], ['checkin_date', 'checkout_date', true], ['self_checkin_date', 'self_checkout_date', true]].forEach(([start, end, strict]) => {
+      if (d[start] && d[end] && (strict ? d[end] <= d[start] : d[end] < d[start])) errors.push({ name: end, message: all.find(f => f.name === end).label + 'の日付の前後関係を確認してください。' });
+    });
+    return errors;
+  }
+  function display(f, v) {
+    if (f.type === 'check') return v ? f.checkLabel : '';
+    if (f.options) return (Array.isArray(v) ? v : [v]).map(x => (f.options.find(o => o.value === x) || {}).label || '').join('、');
+    return v;
+  }
+  root.JudgeForm = { sections, all, visible, required, clean, validate, nights, display };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+const JUDGE_GAS_URL = '';
+
+const rules = window.JudgeForm;
+const $ = id => document.getElementById(id);
+const form = $('judge-form') || document.querySelector('form');
+const status = $('status');
+const isPreview = document.documentElement?.dataset.preview === 'true';
+const token = new URLSearchParams(location.hash.slice(1)).get('token') || '';
+// Keep invitation credentials out of the address bar and browser referrers.
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+let config = {}, snapshot = null, pending = false, finished = false;
+const controls = new Map();
+function node(tag, text, className) {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+function step(index) {
+  document.querySelectorAll('.form-steps li').forEach((li, i) => {
+    li.removeAttribute('aria-current');
+    if (i === index) li.setAttribute('aria-current', 'step');
+    li.classList.toggle('is-complete', i < index);
+  });
+}
+function values() {
+  const data = {};
+  rules.all.forEach(f => {
+    const { inputs } = controls.get(f.name);
+    data[f.name] = f.type === 'multi' ? inputs.filter(i => i.checked).map(i => i.value) : f.type === 'check' ? inputs[0].checked : f.type === 'radio' ? (inputs.find(i => i.checked)?.value || '') : inputs[0].value;
+  });
+  return data;
+}
+function update() {
+  const data = values();
+  rules.all.forEach(f => {
+    const { wrap, inputs, necessity } = controls.get(f.name);
+    const active = rules.visible(f, data, config);
+    const required = rules.required(f, data);
+    wrap.hidden = !active;
+    necessity.textContent = required ? '*' : '';
+    necessity.hidden = !required;
+    if (required) necessity.setAttribute('aria-label', '必須');
+    inputs.forEach(i => {
+      i.disabled = !active;
+      i.required = active && required && f.type !== 'multi';
+    });
+  });
+  $('same-origin-wrap').hidden = !(data.transport_arrangement === 'host');
+  if ($('same-origin').checked && data.transport_arrangement === 'host') controls.get('return_destination').inputs[0].value = data.outbound_origin;
+  const count = rules.nights(data);
+  $('nights').hidden = data.accommodation_arrangement !== 'host';
+  $('nights').textContent = count > 0 ? `ご希望の宿泊数：${count}泊` : 'チェックイン日・チェックアウト日を選ぶと宿泊数を表示します。';
+}
+function build(prefill) {
+  rules.sections.forEach((s, index) => {
+    const section = node('section', '', 'form-section');
+    const heading = node('div', '', 'section-heading');
+    const h = node('h2', s.title); h.id = 'section-' + index;
+    section.setAttribute('aria-labelledby', h.id);
+    heading.append(node('span', String(index + 1).padStart(2, '0'), 'section-number'), h);
+    section.append(heading);
+    if (s.note) section.append(node('p', s.note, 'form-note'));
+    s.fields.forEach(f => {
+      const choice = ['radio', 'multi', 'check'].includes(f.type);
+      const wrap = node(choice ? 'fieldset' : 'div', '', 'judge-field');
+      wrap.id = 'field-' + f.name;
+      if (f.guidance) {
+        const guidance = node('aside', '', 'notice judge-guidance');
+        guidance.append(node('h3', f.guidance.title));
+        f.guidance.paragraphs.forEach(text => guidance.append(node('p', text)));
+        wrap.append(guidance);
+      }
+      const label = node(choice ? 'legend' : 'label', f.label, 'field-label');
+      if (!choice) label.htmlFor = f.name;
+      const necessity = node('span', '', 'field-necessity'); label.append(necessity); wrap.append(label);
+      if (f.note) {
+        const note = node('p', f.note, 'form-note'); note.id = f.name + '-note';
+        if (f.reference) {
+          const link = node('a', f.reference.label);
+          link.href = f.reference.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          note.append(document.createTextNode('\n参考：'), link, document.createTextNode('（別タブで開きます）'));
+        }
+        wrap.append(note); wrap.setAttribute('aria-describedby', note.id);
+      }
+      const inputs = [];
+      if (choice) {
+        (f.type === 'check' ? [{ value: 'true', label: f.checkLabel }] : f.options).forEach((o, i) => {
+          const label = node('label', '', 'choice');
+          const input = node('input');
+          Object.assign(input, { type: f.type === 'radio' ? 'radio' : 'checkbox', name: f.name, value: o.value, id: f.name + '-' + i });
+          label.append(input, node('span', o.label)); wrap.append(label); inputs.push(input);
+        });
+      } else {
+        const input = node(f.type === 'textarea' ? 'textarea' : 'input', '', 'haiku');
+        Object.assign(input, { name: f.name, id: f.name, maxLength: f.max });
+        if (f.type !== 'textarea') input.type = f.type;
+        else input.rows = 5;
+        if (f.autocomplete) input.autocomplete = f.autocomplete;
+        if (f.placeholder) input.placeholder = f.placeholder;
+        if (f.note) input.setAttribute('aria-describedby', f.name + '-note');
+        input.value = prefill[f.name] || '';
+        inputs.push(input); wrap.append(input);
+      }
+      controls.set(f.name, { wrap, inputs, necessity }); section.append(wrap);
+      if (f.name === 'return_destination') {
+        const label = node('label', '', 'choice'); label.id = 'same-origin-wrap';
+        const check = node('input'); check.type = 'checkbox'; check.id = 'same-origin';
+        label.append(check, node('span', '往路の出発地と同じ')); wrap.append(label);
+      }
+      if (f.name === 'checkout_date') { const p = node('p', '', 'form-note'); p.id = 'nights'; p.setAttribute('aria-live', 'polite'); section.append(p); }
+      if (f.name === 'terms_ack') {
+        const p = node('p', '', 'form-note');
+        const a = node('a', '開催要項・詳細要項（大会ページ）'); a.href = '../index.html#about'; a.target = '_blank'; a.rel = 'noopener';
+        p.append(a, document.createTextNode('と、個別にご案内している文書をご確認ください。')); wrap.prepend(p);
+      }
+    });
+    form.insertBefore(section, $('errors').previousElementSibling);
+  });
+  update();
+}
+function rpc(action, payload = {}) {
+  if (isPreview) return Promise.reject(new Error('プレビューでは通信を行いません。'));
+  return new Promise((resolve, reject) => {
+    const id = crypto.randomUUID();
+    const iframe = node('iframe'); iframe.name = 'judge-' + id; iframe.hidden = true;
+    const request = node('form'); request.hidden = true; request.method = 'post'; request.action = JUDGE_GAS_URL; request.target = iframe.name;
+    for (const [name, value] of Object.entries({ action, token, requestId: id, replyOrigin: location.origin, payload: JSON.stringify(payload) })) {
+      const input = node('input'); input.type = 'hidden'; input.name = name; input.value = value; request.append(input);
+    }
+    let timer;
+    function cleanup() { clearTimeout(timer); window.removeEventListener('message', receive); request.remove(); iframe.remove(); }
+    function receive(event) {
+      const gas = event.origin === 'https://script.google.com' || /^https:\/\/[^/]+\.googleusercontent\.com$/.test(event.origin);
+      const data = event.data;
+      // GAS responds from its HtmlService inner frame; correlate each request with an unguessable nonce.
+      if (!gas || !data || data.source !== 'khb2027-judges' || data.requestId !== id || data.action !== action) return;
+      cleanup();
+      if (data.ok) resolve(data); else reject(new Error(data.message || '送信できませんでした。'));
+    }
+    window.addEventListener('message', receive);
+    timer = setTimeout(() => { cleanup(); reject(new Error('結果を確認できませんでした。入力内容は保持されています。送信時の場合は同じ内容で再送して受付状況をご確認ください。')); }, 90000);
+    document.body.append(iframe, request); request.submit();
+  });
+}
+function complete(result) {
+  finished = true;
+  form.hidden = true; $('review').hidden = true; $('intro').hidden = true; $('complete').hidden = false;
+  $('mail-status').textContent = result.mailSent === false ? '登録は完了していますが、受付メールを送信できませんでした。再送せず、担当までご連絡ください。' : result.mailSent === true ? 'ご登録のメールアドレスへ受付メールを送信しました。' : '登録済みです。変更がある場合は、担当までご連絡ください。';
+  status.textContent = ''; step(2); $('complete').focus();
+}
+form.addEventListener('input', update);
+form.addEventListener('change', update);
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  if (pending || finished) return;
+  snapshot = rules.clean(values(), config);
+  const errors = rules.validate(snapshot, config);
+  $('errors').replaceChildren(); $('errors').hidden = !errors.length;
+  if (errors.length) {
+    const list = node('ul');
+    errors.forEach(e => { const li = node('li'); const a = node('a', e.message); a.href = '#field-' + e.name; a.onclick = () => controls.get(e.name).inputs[0].focus(); li.append(a); list.append(li); });
+    $('errors').append(list); controls.get(errors[0].name).inputs[0].focus(); return;
+  }
+  $('review-content').replaceChildren();
+  rules.sections.forEach(s => {
+    const answered = s.fields.filter(f => snapshot[f.name] && (!Array.isArray(snapshot[f.name]) || snapshot[f.name].length));
+    if (!answered.length) return;
+    const section = node('section', '', 'form-section'); section.append(node('h3', s.title));
+    const dl = node('dl', '', 'answer-list');
+    answered.forEach(f => dl.append(node('dt', f.label), node('dd', rules.display(f, snapshot[f.name]))));
+    if (s.fields.some(f => f.name === 'checkout_date') && rules.nights(snapshot) > 0) dl.append(node('dt', '宿泊数'), node('dd', rules.nights(snapshot) + '泊'));
+    section.append(dl); $('review-content').append(section);
+  });
+  form.hidden = true; $('review').hidden = false; status.textContent = ''; step(1); $('review').focus();
+});
+$('edit').onclick = () => { if (pending) return; $('review').hidden = true; form.hidden = false; status.textContent = ''; step(0); controls.get('judge_name').inputs[0].focus(); };
+$('send').onclick = async () => {
+  if (isPreview) { status.textContent = '表示確認用のため、回答は送信・保存されません。'; return; }
+  if (pending || finished || !snapshot) return;
+  pending = true; $('send').disabled = true; $('edit').disabled = true; status.textContent = '送信しています……';
+  try { complete(await rpc('submit', snapshot)); }
+  catch (error) { status.textContent = error.message; }
+  finally { pending = false; $('send').disabled = false; $('edit').disabled = false; }
+};
+window.addEventListener('beforeunload', event => { if (!finished && controls.size && (pending || Object.values(values()).some(v => typeof v === 'string' && v))) { event.preventDefault(); event.returnValue = ''; } });
+async function init() {
+  form.hidden = true;
+  if (isPreview) {
+    $('preview-notice').hidden = false;
+    config = {};
+    $('event-details').append(node('dt', '開催日'), node('dd', '2027年1月11日（月・祝）'), node('dt', '会場'), node('dd', '京都市下京青少年活動センター'));
+    build({});
+    form.hidden = false;
+    $('send').disabled = true;
+    $('send').textContent = 'プレビューのため送信できません';
+    return;
+  }
+  if (!JUDGE_GAS_URL) { status.textContent = 'ただいま登録受付の準備中です。ご案内までお待ちください。'; return; }
+  if (!/^[a-f0-9]{64}$/.test(token)) { status.textContent = '個別にご案内した登録用URLからアクセスしてください。'; return; }
+  status.textContent = '登録情報を確認しています……';
+  try {
+    const result = await rpc('load');
+    if (result.submitted) { complete(result); return; }
+    config = result.config;
+    const labels = { event_date: '開催日', venue_name: '会場', venue_address: '会場住所', assembly_time: '集合予定時刻', event_end_time: '終了予定時刻', response_deadline: 'ご回答期限', organizer_name: '主催' };
+    Object.entries(labels).forEach(([key, label]) => { if (config[key]) $('event-details').append(node('dt', label), node('dd', config[key])); });
+    build(result.judge); form.hidden = false; status.textContent = '';
+  } catch (error) { status.textContent = error.message + ' ページを再読み込みする場合は、元の個別URLから開き直してください。'; }
+}
+init();
+
+</script>
+</body>
+</html>
