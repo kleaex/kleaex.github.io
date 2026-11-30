@@ -31,8 +31,8 @@
 .submitform .judge-field .choice > span { min-width: 0; }
 .submitform .judge-field .choice:has(input:checked) { background: var(--form-soft); border-color: var(--deepaccent); }
 .judge-field textarea { min-height: 130px; }
-.judge-field .same-origin { margin-block: 12px; }
-.judge-field .copy-transport { margin-top: 8px; }
+.submitform #phone[aria-invalid="true"] { border-color: #9b310d; }
+.judge-field .copy-button { margin-top: 8px; }
 #review h2, #review > p { margin-bottom: 16px; }
 .answer-list { margin: 0; }
 .answer-list dt { font-weight: 600; margin-top: 20px; }

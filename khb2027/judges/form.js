@@ -79,7 +79,7 @@
       if (f.type === 'email' && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(v)) fail('メールアドレスを確認してください。');
       if (f.type === 'tel') {
         const digits = v.normalize('NFKC').replace(/[\s()‐‑‒–—―−ー-]/g, '');
-        if (!/^0\d{9,10}$/.test(digits) && !/^\+[1-9]\d{7,14}$/.test(digits)) fail('電話番号を確認してください。例：090-1234-5678（海外の番号は国番号を含めて + から入力してください）。');
+        if (!/^0\d{9,10}$/.test(digits) && !/^\+[1-9]\d{7,14}$/.test(digits)) fail('電話番号を確認してください。例：09012345678（海外の番号は国番号を含めて + から入力してください）。');
       }
       if (f.type === 'date' && !validDate(v)) fail('日付を確認してください。');
       if (f.type === 'time' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) fail('時刻を確認してください。');
@@ -108,7 +108,12 @@ const form = $('judge-form') || document.querySelector('form');
 const status = $('status');
 const isPreview = !JUDGE_GAS_URL;
 let config = {}, snapshot = null, pending = false, finished = false;
+let phoneTouched = false;
 const controls = new Map();
+const copyFields = {
+  return_destination: { source: 'outbound_origin', id: 'copy-outbound-origin', description: '往路の出発地をコピー' },
+  return_transport: { source: 'outbound_transport', id: 'copy-outbound-transport', description: '往路の希望交通手段をコピー' },
+};
 function node(tag, text, className) {
   const el = document.createElement(tag);
   if (text) el.textContent = text;
@@ -130,6 +135,14 @@ function values() {
   });
   return data;
 }
+function showPhoneError(data = values()) {
+  const error = phoneTouched ? rules.validate(data, config).find(item => item.name === 'phone') : null;
+  $('phone-error').textContent = error ? error.message : '';
+  $('phone-error').hidden = !error;
+  const input = controls.get('phone').inputs[0];
+  if (error) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+  input.setAttribute('aria-describedby', error ? 'phone-note phone-error' : 'phone-note');
+}
 function update() {
   const data = values();
   rules.all.forEach(f => {
@@ -146,9 +159,9 @@ function update() {
     });
     guidance.forEach(g => { g.wrap.hidden = !active || data[f.name] !== g.value; });
   });
-  $('same-origin-wrap').hidden = !(data.transport_arrangement === 'host');
-  if ($('same-origin').checked && data.transport_arrangement === 'host') controls.get('return_destination').inputs[0].value = data.outbound_origin;
-  $('copy-outbound-transport').disabled = data.transport_arrangement !== 'host' || !data.outbound_transport.trim();
+  Object.entries(copyFields).forEach(([target, copy]) => {
+    $(copy.id).disabled = controls.get(target).wrap.hidden || !data[copy.source].trim();
+  });
   const count = rules.nights(data);
   $('nights').hidden = !['host', 'self'].includes(data.accommodation_arrangement);
   $('nights').textContent = count > 0 ? `ご希望の宿泊数：${count}泊` : '';
@@ -164,6 +177,7 @@ function update() {
       if (description) input.setAttribute('aria-describedby', description); else input.removeAttribute('aria-describedby');
     });
   });
+  showPhoneError(data);
 }
 function build(prefill) {
   rules.sections.forEach((s, index) => {
@@ -217,16 +231,18 @@ function build(prefill) {
         return { value, wrap: aside };
       });
       controls.set(f.name, { wrap, inputs, necessity, guidance }); section.append(wrap);
-      if (f.name === 'return_destination') {
-        const label = node('label', '', 'choice'); label.id = 'same-origin-wrap';
-        const check = node('input'); check.type = 'checkbox'; check.id = 'same-origin';
-        label.append(check, node('span', '往路の出発地と同じ')); wrap.append(label);
+      if (f.name === 'phone') {
+        const error = node('p', '', 'field-warning'); error.id = 'phone-error'; error.hidden = true; error.setAttribute('role', 'alert'); wrap.append(error);
+        inputs[0].addEventListener('blur', () => { phoneTouched = true; showPhoneError(); });
       }
-      if (f.name === 'return_transport') {
-        const button = node('button', '往路と同じ', 'secondary-button copy-transport');
-        button.id = 'copy-outbound-transport'; button.type = 'button';
+      const copy = copyFields[f.name];
+      if (copy) {
+        const button = node('button', '往路と同じ', 'secondary-button copy-button');
+        button.id = copy.id; button.type = 'button';
+        button.setAttribute('aria-label', copy.description);
         button.onclick = () => {
-          inputs[0].value = controls.get('outbound_transport').inputs[0].value;
+          if (button.disabled) return;
+          inputs[0].value = controls.get(copy.source).inputs[0].value;
           update();
           inputs[0].focus();
         };
@@ -282,6 +298,8 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   if (pending || finished) return;
   snapshot = rules.clean(values(), config);
+  phoneTouched = true;
+  showPhoneError(snapshot);
   const errors = rules.validate(snapshot, config);
   $('errors').replaceChildren(); $('errors').hidden = !errors.length;
   if (errors.length) {

@@ -239,6 +239,26 @@ test('frontend keeps answers after save error and enables retry', async () => {
   ui.ids.get('edit').onclick(); assert.equal(ui.ids.get('profile').value, base().profile);
 });
 
+test('phone warning appears beside the field on blur or review and clears after correction', async () => {
+  const ui = await frontend();
+  ui.fill({ ...base(), phone: '123' });
+  assert.equal(ui.ids.get('phone-error').hidden, true);
+  ui.ids.get('phone').handlers.blur();
+  assert.equal(ui.ids.get('phone-error').hidden, false);
+  assert.ok(ui.ids.get('phone-error').textContent.includes('電話番号を確認'));
+  assert.equal(ui.ids.get('phone')['aria-invalid'], 'true');
+  assert.ok(ui.ids.get('phone')['aria-describedby'].includes('phone-error'));
+  ui.fill({ phone: '09012345678' });
+  assert.equal(ui.ids.get('phone-error').hidden, true);
+  assert.equal(ui.ids.get('phone')['aria-invalid'], undefined);
+  const untouched = await frontend();
+  untouched.fill({ ...base(), phone: 'abc' });
+  untouched.form.handlers.submit({ preventDefault() {} });
+  assert.equal(untouched.form.hidden, false);
+  assert.equal(untouched.ids.get('phone-error').hidden, false);
+  assert.equal(untouched.ids.get('phone').focused, true);
+});
+
 test('main form opens without backend or token, supports branches and never sends', async () => {
   const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
   assert.ok(html.includes('<script src="form.js" defer></script>'));
