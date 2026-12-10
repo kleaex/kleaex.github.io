@@ -63,3 +63,73 @@ test('旧列構成・空データ・作者不足ならファイルを作らず�
     assert.equal(state.locked, false);
   }
 });
+
+function setupKuawase() {
+  const s = setup();
+  const headers = s.state.values[0];
+  const submissions = s.state.values.slice(1).map(row => Object.fromEntries(headers.map((h, i) => [h, row[i]])));
+  s.state.topValues = JSON.parse(JSON.stringify(s.context.makeTopRows(submissions, s.context.fetchPublishedTopics(), '関西俳句バトル2027')));
+  s.state.firstSheetName = 'シート1';
+  s.state.ranges = [];
+  s.context.SpreadsheetApp = { openById(id) {
+    assert.equal(id, 'master-id'); assert.equal(s.state.locked, true);
+    return { getSheets: () => [{
+      getName: () => s.state.firstSheetName,
+      getLastRow: () => s.state.topValues.length,
+      getRange(row, col, height, width) {
+        assert.equal(row, 1); assert.equal(col, 1);
+        s.state.ranges.push([height, width]);
+        return { getValues: () => s.state.topValues.slice(0, height).map(r => r.slice(0, width)) };
+      },
+    }, { getName: () => 'top' }] };
+  } };
+  s.context.PropertiesService = { getScriptProperties: () => ({ getProperty: name => name === 'KHB_SPREADSHEET_ID' ? 'master-id' : null }) };
+  s.context.fetchPublishedTopics = () => { throw new Error('この経路は公開兼題を取得しない'); };
+  s.context.getSheet = () => { throw new Error('この経路は投句シートを読まない'); };
+  return s;
+}
+
+test('Kuawase用シートと投句からの書き出しは同じWord用JSONになる', () => {
+  const direct = setup();
+  direct.context.exportSubmissionListData();
+  const s = setupKuawase();
+  s.context.exportSubmissionListFromKuawaseSheet();
+  assert.deepEqual(JSON.parse(s.state.files[0].content), JSON.parse(direct.state.files[0].content));
+  assert.deepEqual(s.state.ranges, [[1, 16], [4, 52]]);
+  assert.equal(s.state.locked, false);
+});
+
+test('先頭シートの現在の順序・手修正した句と作者・兼題をそのまま採用する', () => {
+  const s = setupKuawase();
+  [s.state.topValues[2], s.state.topValues[3]] = [s.state.topValues[3], s.state.topValues[2]];
+  s.state.topValues[0][7] = '「変更した兼題」　（種別）';
+  s.state.topValues[2][2] = '修正済みの先鋒句';
+  s.state.topValues[2][3] = '修正済みの作者';
+  // D1を超える行は対象外。
+  s.state.topValues.push(['', '対象外チーム']);
+  const before = JSON.stringify(s.state.topValues);
+  s.context.exportSubmissionListFromKuawaseSheet();
+  const data = JSON.parse(s.state.files[0].content);
+  assert.equal(data.rounds[0].title, '変更した兼題');
+  assert.deepEqual(data.rounds[0].poems.slice(0, 3).map(p => p.team), ['甲チーム', '甲チーム', '甲チーム']);
+  assert.equal(data.rounds[0].poems[0].poem, '修正済みの先鋒句');
+  assert.equal(data.rounds[0].poems[0].author, '修正済みの作者');
+  assert.equal(data.rounds[0].poems.length, 6);
+  assert.equal(JSON.stringify(s.state.topValues), before);
+});
+
+test('受付用シートが先頭・件数不正・不足行・兼題数不一致・必須セルのエラーでは書き出さない', () => {
+  for (const problem of ['source', 'count', 'short', 'rounds', 'author', 'error', 'title']) {
+    const s = setupKuawase();
+    if (problem === 'source') s.state.firstSheetName = '投句';
+    if (problem === 'count') s.state.topValues[0][3] = 1.5;
+    if (problem === 'short') s.state.topValues.pop();
+    if (problem === 'rounds') s.state.topValues[0][5] = 4;
+    if (problem === 'author') s.state.topValues[2][3] = '';
+    if (problem === 'error') s.state.topValues[2][2] = '#REF!';
+    if (problem === 'title') s.state.topValues[0][15] = '';
+    assert.throws(() => s.context.exportSubmissionListFromKuawaseSheet());
+    assert.equal(s.state.files.length, 0);
+    assert.equal(s.state.locked, false);
+  }
+});
