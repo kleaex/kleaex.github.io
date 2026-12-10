@@ -1,5 +1,8 @@
 # 関西俳句バトル2027 GAS 設定手順
 
+投句一覧の記名版Wordを生成する手順は [投句一覧Word作成](../tools/SUBMISSION_LIST.md) を参照。
+運営用の書き出しスクリプトを別途追加し、元WordテンプレートへPC上で差し込む。
+
 `khb2027_webapp.gs` をGoogle Apps Scriptプロジェクトへ貼り付け、以下を設定してから
 Web Appとしてデプロイする。
 
