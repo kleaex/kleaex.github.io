@@ -23,6 +23,8 @@ const KHB_CONFIG = Object.freeze({
   KHB_REPLY_TO: 'klea.ex+khb@gmail.com',
   // サイトのオリジンのみ（末尾の / や /khb2027 は付けない）。
   KHB_SITE_ORIGIN: 'https://kleaex.github.io',
+  // Kuawaseが読む先頭シートのB1。必要なら同名のスクリプトプロパティで変更する。
+  KHB_TOP_COMPETITION_NAME: '関西俳句バトル2027',
   // ローカル確認で応答を返してよいオリジン。複数はカンマ区切り。不要なら空文字にする。
   KHB_PREVIEW_ORIGINS: 'http://127.0.0.1:8766,http://localhost:8766',
   // 試験用GASでのみ、Script Propertiesの同名項目へkendai.jsonの内容を設定する。
@@ -459,7 +461,7 @@ function submitSubmission(data) {
     return reply('submit-submission', false, '兼題情報を確認できないため、投句は保存していません。時間をおいて再度お試しください。');
   }
 
-  let submission, overwritten;
+  let submission, overwritten, topUpdated = false;
   const lock = LockService.getScriptLock();
   waitForRequestLock(lock);
   try {
@@ -495,6 +497,14 @@ function submitSubmission(data) {
     }
     // 排他区間内で書き込みを確定し、メール通信は解放後に行う。
     measureRequestStep('saveMs', () => SpreadsheetApp.flush());
+    // 同じロック内で最新の全投句を整形する。失敗しても保存済みの投句は受付済みとする。
+    try {
+      measureRequestStep('topMs', () => updateTopSheetWithTopics(topics));
+      topUpdated = true;
+    } catch (error) {
+      console.error(error);
+      logEvent('update-top', 'failed', identityHash, error.message || String(error));
+    }
   } finally {
     releaseRequestLock(lock);
   }
@@ -507,7 +517,86 @@ function submitSubmission(data) {
   }
   const message = mailSent ? (overwritten ? '投句を上書きして受け付けました。' : '投句を受け付けました。')
     : '投句は受け付けましたが、確認メールを送信できませんでした。お手数ですが、再送信はせず、実行委員会までご連絡ください。';
-  return reply('submit-submission', true, message, { overwritten, mailSent });
+  return reply('submit-submission', true, message, { overwritten, mailSent, topUpdated });
+}
+
+/** 初回作成・復旧用。GASエディタから手動実行する（受付期限には依存しない）。 */
+function rebuildTopSheet() {
+  const topics = fetchPublishedTopics();
+  const lock = LockService.getScriptLock();
+  waitForRequestLock(lock);
+  try {
+    const result = updateTopSheetWithTopics(topics);
+    console.log(`topシートを更新しました: ${result.teamCount}チーム`);
+    return result;
+  } finally {
+    releaseRequestLock(lock);
+  }
+}
+
+/** 呼び出し元でスクリプトロックを取得する。兼題の再取得はしない。 */
+function updateTopSheetWithTopics(topics) {
+  const source = getSheet('投句', SUBMISSION_HEADERS);
+  const values = source.getDataRange().getValues();
+  const headers = values[0];
+  if (!headers || headers.length !== SUBMISSION_HEADERS.length
+    || !SUBMISSION_HEADERS.every((header, index) => headers[index] === header)) {
+    throw new Error('投句シートの列構成を確認してください。topは更新していません。');
+  }
+  const submissions = values.slice(1).filter(row => row.some(value => value !== ''))
+    .map(row => Object.fromEntries(headers.map((header, index) => [header, row[index]])));
+  const rows = makeTopRows(submissions, topics, requiredProperty('KHB_TOP_COMPETITION_NAME'));
+  const spreadsheet = source.getParent();
+  // Kuawaseはxlsxとして取得したブックのSheetNames[0]を読む。名前・gidでは選ばない。
+  const sheet = spreadsheet.getSheets()[0];
+  if (!sheet || ['エントリー', '投句', '投句履歴', '運用ログ'].includes(sheet.getName())) {
+    throw new Error('先頭シートが受付データ用です。出力用のシートを一番左に移動してから再実行してください。');
+  }
+  const height = Math.max(rows.length, sheet.getLastRow());
+  const width = 52; // A:AZ、5兼題×5人×句・作者 + 番号・チーム名
+  if (sheet.getMaxColumns() < width) sheet.insertColumnsAfter(sheet.getMaxColumns(), width - sheet.getMaxColumns());
+  if (sheet.getMaxRows() < height) sheet.insertRowsAfter(sheet.getMaxRows(), height - sheet.getMaxRows());
+  // 旧データの余りも同じ一括書き込みで消す。BA列以降は変更しない。
+  while (rows.length < height) rows.push(Array(width).fill(''));
+  sheet.getRange(1, 1, height, width).setValues(rows);
+  SpreadsheetApp.flush();
+  return { teamCount: submissions.length };
+}
+
+function makeTopRows(submissions, topics, competitionName) {
+  const titles = topics.league.concat([topics.semifinal, topics.final]);
+  if (titles.length !== 5 || titles.some(title => typeof title !== 'string' || !title.trim())) {
+    throw new Error('top用の兼題が不足しています。');
+  }
+  // setValuesで句やチーム名を数式として解釈させず、先頭のアポストロフィも保持する。
+  const text = value => {
+    const result = String(value == null ? '' : value);
+    return /^[=']/.test(result) ? "'" + result : result;
+  };
+  const first = Array(52).fill('');
+  first.splice(0, 6, '大会名', text(competitionName), 'チーム数', submissions.length, '兼題数', 5);
+  titles.forEach((title, index) => {
+    first[6 + index * 2] = `兼題${index + 1}`;
+    first[7 + index * 2] = text(title);
+  });
+  const second = ['', 'チーム名'];
+  const positions = ['先鋒', '次鋒', '中堅', '副将', '大将'];
+  for (let round = 1; round <= 5; round += 1) {
+    positions.forEach(position => second.push(`兼題${round}-${position}`, `${round}-${position} 作者`));
+  }
+  return [first, second].concat(submissions.map((submission, index) => {
+    if (!submission.teamName) throw new Error('チーム名のない投句行があります。');
+    const row = [index + 1, text(submission.teamName)];
+    for (let round = 1; round <= 5; round += 1) {
+      for (let slot = 1; slot <= 5; slot += 1) {
+        const active = round === 5 || slot === 1 || slot === 3 || slot === 5;
+        // 現行フォームの作者IDは逆順。保存データの列名は変更しない。
+        row.push(active ? text(submission[`k${round}_${slot}`]) : '',
+          active ? text(submission[`k${round}_${6 - slot}_author`]) : '');
+      }
+    }
+    return row;
+  }));
 }
 
 const ENTRY_GRADES = ['中1', '中2', '中3', '高1', '高2', '高3'];

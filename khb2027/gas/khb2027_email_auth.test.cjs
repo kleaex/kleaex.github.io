@@ -39,6 +39,7 @@ function setup() {
       getContentText: () => JSON.stringify(Object.fromEntries([1, 2, 3, 4, 5].map(n => [`dai${n}`, ['', '「春」', '（はる）']]))) }; } },
   });
   vm.runInContext(source, context);
+  context.updateTopSheetWithTopics = () => {};
   context.getReceptionError = () => state.closed ? '投句受付は終了しました。' : '';
   const data = { teamName: 'チームＡ', email: state.entry.email, requestId: 'test-request', responseOrigin: 'http://127.0.0.1:8766' };
   const identityHash = context.makeIdentityHash(data.teamName, data.email);

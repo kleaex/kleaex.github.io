@@ -34,6 +34,7 @@ function setup({ status = 200, json = JSON.stringify(published), networkError = 
     GmailApp: { sendEmail: (to, subject, body, options) => { events.push('mail'); mails.push({ to, subject, body, ...options }); } },
   });
   vm.runInContext(source, context);
+  context.updateTopSheetWithTopics = () => {};
   context.getReceptionError = kind => {
     assert.equal(kind, 'SUBMISSION');
     return '';
@@ -81,6 +82,36 @@ test('新規投句は公開JSONを1回取得し、サイトと同じ兼題・読
   }
   assert.ok(!body.includes('偽の兼題'));
   assert.equal(mails[0].to, data.email);
+});
+
+test('新規・再投句は保存後のロック内でtopを更新し、取得済みの兼題を再利用する', () => {
+  for (const overwrite of [false, true]) {
+    const s = setup({ existing: overwrite ? { rowNumber: 2, values: { revision: 1 } } : null });
+    s.data.overwrite = String(overwrite);
+    s.context.updateTopSheetWithTopics = topics => {
+      assert.equal(s.events.at(-1), 'flush');
+      assert.equal(s.saved.length, 1);
+      assert.equal(topics.final, '「冬」　（ふゆ）');
+      s.events.push('top');
+    };
+    const result = s.context.submitSubmission(s.data);
+    assert.equal(result.topUpdated, true);
+    assert.equal(result.overwritten, overwrite);
+    assert.deepEqual(s.events.slice(-3), ['top', 'release', 'mail']);
+    assert.equal(s.events.filter(event => event === 'fetch').length, 1);
+  }
+});
+
+test('top更新失敗でも投句は保存済みとしてメールを送り、失敗をログへ記録する', () => {
+  const s = setup();
+  s.context.updateTopSheetWithTopics = () => { throw new Error('top unavailable'); };
+  const result = s.context.submitSubmission(s.data);
+  assert.equal(result.ok, true);
+  assert.equal(result.topUpdated, false);
+  assert.equal(s.saved.length, 1);
+  assert.equal(s.mails.length, 1);
+  assert.ok(s.logs.some(log => log[0] === 'update-top' && log[1] === 'failed'));
+  assert.equal(s.events.at(-2), 'release');
 });
 
 test('エントリー受付メールは長い紹介文を分割せず、入力した改行と空行だけをHTMLへ反映する', () => {
