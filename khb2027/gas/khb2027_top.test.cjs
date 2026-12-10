@@ -65,7 +65,7 @@ test('見本のA:AZ配置、5兼題、全17句と作者、3人制の空欄を正
   assert.equal(s.context.rebuildTopSheet().teamCount, 1);
   const rows = s.state.writes[0];
   assert.deepEqual(rows[0].slice(0, 6), ['大会名', '関西俳句バトル2027', 'チーム数', 1, '兼題数', 5]);
-  assert.deepEqual([7, 9, 11, 13, 15].map(col => rows[0][col]), [...topics.league, topics.semifinal, topics.final]);
+  assert.deepEqual([7, 9, 11, 13, 15].map(col => rows[0][col]), ['春', '夏', '秋', '雪', '冬']);
   assert.deepEqual(rows[2].slice(0, 2), [1, 'チーム甲']);
   for (let round = 1; round <= 5; round++) {
     for (let slot = 1; slot <= 5; slot++) {

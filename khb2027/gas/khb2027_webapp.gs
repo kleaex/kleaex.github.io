@@ -577,7 +577,9 @@ function makeTopRows(submissions, topics, competitionName) {
   first.splice(0, 6, '大会名', text(competitionName), 'チーム数', submissions.length, '兼題数', 5);
   titles.forEach((title, index) => {
     first[6 + index * 2] = `兼題${index + 1}`;
-    first[7 + index * 2] = text(title);
+    // 公開兼題の「題」部分だけを出力し、括弧と後続の季節・種別は含めない。
+    const end = title.lastIndexOf('」');
+    first[7 + index * 2] = text(title.startsWith('「') && end > 1 ? title.slice(1, end) : title);
   });
   const second = ['', 'チーム名'];
   const positions = ['先鋒', '次鋒', '中堅', '副将', '大将'];
